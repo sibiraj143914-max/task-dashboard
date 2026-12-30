@@ -1,166 +1,960 @@
 <!doctype html>
-<html>
+<html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Task Time Monitor</title>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js"></script>
   <style>
-    body { font: 14px/1.4 system-ui, sans-serif; margin: 24px; background: #f6f8fa; color: #1b2430; }
-    .card { background: #fff; border: 1px solid #d5dbe3; border-radius: 6px; padding: 16px; margin-bottom: 16px; }
-    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-    input, button { padding: 8px 10px; border: 1px solid #d5dbe3; border-radius: 4px; font: inherit; }
-    button { background: #0b6e4f; color: #fff; border-color: #0b6e4f; cursor: pointer; }
-    button.sec { background: #fff; color: #1b2430; border-color: #d5dbe3; }
-    table { width: 100%; border-collapse: collapse; background: #fff; font-size: 13px; }
-    th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; word-break: break-word; }
-    th { background: #f1f5f9; }
-    .hide { display: none; }
-    .stat { font-size: 20px; font-weight: 700; color: #0b6e4f; }
-    .note { color: #667085; font-size: 12px; }
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --ink: #1b2430;
+      --mute: #667085;
+      --line: #d8dee6;
+      --accent: #0b6e4f;
+      --accent-soft: #e6f4ef;
+      --highlight: #d97706;
+      --highlight-soft: #fef3c7;
+      --muted-bar: #a7d1c3;
+      --danger: #b42318;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 18px 20px 36px; font: 13px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+    h2, h3 { margin: 0; }
+    .hide { display: none !important; }
+    .num { font-variant-numeric: tabular-nums; }
+    .mute { color: var(--mute); font-size: 12px; }
+
+    /* Cards & Layout */
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; margin-bottom: 14px; }
+    .header { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .header-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .live-pill { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 12px; cursor: pointer; user-select: none; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
+    .dot.off { background: #98a2b3; }
+
+    /* Inputs & Buttons */
+    input, select, button { padding: 7px 10px; border: 1px solid var(--line); border-radius: 5px; font: inherit; background: #fff; color: var(--ink); }
+    input:focus, select:focus { outline: 2px solid rgba(11,110,79,.2); border-color: var(--accent); }
+    button { background: var(--accent); border-color: var(--accent); color: #fff; cursor: pointer; font-weight: 500; }
+    button:hover { opacity: .92; }
+    button:disabled { opacity: .45; cursor: default; }
+    button.sec { background: #fff; color: var(--ink); border-color: var(--line); }
+    button.sec:hover { background: #f8fafc; opacity: 1; }
+    button.preset { padding: 4px 9px; font-size: 12px; border-radius: 999px; }
+    button.preset.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+    /* Filters */
+    .filter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-items: end; }
+    .field label { display: block; font-size: 11px; color: var(--mute); margin-bottom: 3px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; }
+    .field input, .field select { width: 100%; }
+    .preset-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid #edf0f4; }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+    /* Selected person banner */
+    .banner { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; background: var(--highlight-soft); border: 1px solid #fcd34d; color: #92400e; padding: 9px 14px; border-radius: 7px; margin-bottom: 14px; }
+
+    /* KPIs */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+    .kpi-label { font-size: 11px; color: var(--mute); text-transform: uppercase; letter-spacing: .02em; font-weight: 600; }
+    .kpi-val { font-size: 22px; font-weight: 700; color: var(--accent); margin-top: 3px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 11px; color: var(--mute); margin-top: 2px; }
+
+    /* Charts */
+    .chart-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .chart-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .chart-card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+    .chart-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; gap: 8px; }
+    .chart-head h3 { font-size: 14px; }
+    .chart-scroll { max-height: 360px; overflow-y: auto; overflow-x: hidden; padding-right: 4px; }
+    .chart-inner { position: relative; width: 100%; height: 240px; }
+    .chart-fixed { position: relative; width: 100%; height: 240px; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 6px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; font-size: 12.5px; }
+    th, td { border-bottom: 1px solid #edf0f4; padding: 8px 10px; text-align: left; vertical-align: top; }
+    th { background: #f8fafc; font-weight: 600; color: #344054; white-space: nowrap; position: sticky; top: 0; z-index: 1; }
+    th.sortable { cursor: pointer; user-select: none; }
+    th.sortable:hover { background: #eef2f6; }
+    tbody tr:hover { background: #f8fafc; }
+    tr.clickable { cursor: pointer; }
+    tr.active-row, tr.active-row:hover { background: var(--highlight-soft); }
+    td.notes-col { max-width: 220px; word-break: break-word; }
+    .summary-scroll { max-height: 310px; overflow: auto; }
+    .pager { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; margin-top: 10px; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .empty { padding: 20px; text-align: center; color: var(--mute); }
+
+    /* Login */
+    #loginBox { max-width: 340px; margin: 90px auto; }
+    #loginBox form { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; }
   </style>
 </head>
 <body>
 
   <!-- Login Screen -->
-  <div id="loginBox" class="card" style="max-width:340px;margin:80px auto;">
-    <h3 style="margin-top:0">Manager Login</h3>
-    <div style="display:flex;flex-direction:column;gap:8px;">
-      <input id="email" type="email" placeholder="Manager email">
-      <input id="pass" type="password" placeholder="Password">
-      <button id="loginBtn">Sign In</button>
-      <div id="loginErr" style="color:#b42318"></div>
-    </div>
+  <div id="loginBox" class="card">
+    <h3>Manager Login</h3>
+    <div class="mute" style="margin-top:4px">Sign in with your Supabase manager account.</div>
+    <form id="loginForm">
+      <input id="email" type="email" placeholder="Manager email" required autocomplete="username">
+      <input id="pass" type="password" placeholder="Password" required autocomplete="current-password">
+      <button id="loginBtn" type="submit">Sign In</button>
+      <div id="loginErr" style="color:var(--danger);font-size:12px"></div>
+    </form>
   </div>
 
-  <!-- Dashboard -->
+  <!-- Main Dashboard -->
   <div id="app" class="hide">
-    <div class="row" style="justify-content:space-between;margin-bottom:12px;">
-      <h2 style="margin:0">Live Task Monitor</h2>
-      <button id="logoutBtn" class="sec">Logout</button>
-    </div>
-
-    <div class="card row">
-      <input id="fDate" type="date">
-      <input id="fUser" placeholder="Exact User ID">
-      <input id="fProj" placeholder="Exact Project">
-      <button id="refreshBtn">Refresh</button>
-      <button id="exportBtn" class="sec">Export CSV</button>
-      <div style="margin-left:auto;text-align:right">
-        <div>Total Tasks: <span id="count" class="stat">0</span></div>
-        <div id="capNote" class="note"></div>
+    <div class="header">
+      <div>
+        <h2>Task Time Monitor</h2>
+        <div id="statusNote" class="mute">Ready</div>
+      </div>
+      <div class="header-right">
+        <span id="lastUpdated" class="mute"></span>
+        <label class="live-pill" title="Auto-refresh when a new task is submitted and today is in the date range">
+          <input id="liveToggle" type="checkbox" checked style="display:none">
+          <span id="liveDot" class="dot"></span>
+          <span id="liveLabel">Live</span>
+        </label>
+        <button id="logoutBtn" class="sec">Logout</button>
       </div>
     </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th>Date</th><th>Name</th><th>User ID</th><th>Project</th>
-          <th>Task</th><th>Start</th><th>End</th><th>Duration</th><th>Page Sec</th><th>Notes</th>
-        </tr>
-      </thead>
-      <tbody id="tbody"></tbody>
-    </table>
+    <!-- Filters -->
+    <div class="card">
+      <div class="filter-grid">
+        <div class="field">
+          <label for="fDateFrom">From Date</label>
+          <input id="fDateFrom" type="date">
+        </div>
+        <div class="field">
+          <label for="fDateTo">To Date</label>
+          <input id="fDateTo" type="date">
+        </div>
+        <div class="field">
+          <label for="fTimeFrom">Start Time ≥</label>
+          <input id="fTimeFrom" type="time">
+        </div>
+        <div class="field">
+          <label for="fTimeTo">Start Time ≤</label>
+          <input id="fTimeTo" type="time">
+        </div>
+        <div class="field">
+          <label for="fPerson">Person</label>
+          <select id="fPerson"><option value="">All people</option></select>
+        </div>
+        <div class="field">
+          <label for="fProject">Project</label>
+          <select id="fProject"><option value="">All projects</option></select>
+        </div>
+        <div class="field">
+          <label for="fSearch">Search</label>
+          <input id="fSearch" placeholder="Name, ID, notes, link…">
+        </div>
+      </div>
+
+      <div class="preset-row">
+        <div class="btn-group">
+          <span class="mute" style="margin-right:2px">Quick range:</span>
+          <button type="button" class="sec preset active" data-preset="today">Today</button>
+          <button type="button" class="sec preset" data-preset="yesterday">Yesterday</button>
+          <button type="button" class="sec preset" data-preset="7d">Last 7 days</button>
+          <button type="button" class="sec preset" data-preset="30d">Last 30 days</button>
+          <button type="button" class="sec preset" data-preset="month">This month</button>
+        </div>
+        <div class="btn-group">
+          <button type="button" id="refreshBtn">Refresh</button>
+          <button type="button" id="resetBtn" class="sec">Reset Filters</button>
+          <button type="button" id="exportPeopleBtn" class="sec">Export Person Summary</button>
+          <button type="button" id="exportRowsBtn" class="sec">Export Task CSV</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Active Person Banner -->
+    <div id="personBanner" class="banner hide">
+      <div id="personBannerText"></div>
+      <button type="button" id="clearPersonBtn" class="sec" style="padding:4px 10px">Clear person filter</button>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi"><div class="kpi-label">Total Tasks</div><div id="kpiTasks" class="kpi-val">0</div><div id="kpiTasksSub" class="kpi-sub"></div></div>
+      <div class="kpi"><div class="kpi-label">Active People</div><div id="kpiPeople" class="kpi-val">0</div><div id="kpiPeopleSub" class="kpi-sub"></div></div>
+      <div class="kpi"><div class="kpi-label">Total Time Logged</div><div id="kpiTotalTime" class="kpi-val">00:00:00</div><div id="kpiTotalTimeSub" class="kpi-sub"></div></div>
+      <div class="kpi"><div class="kpi-label">Avg Time / Task</div><div id="kpiAvgTask" class="kpi-val">00:00:00</div><div id="kpiAvgPageSub" class="kpi-sub"></div></div>
+      <div class="kpi"><div class="kpi-label">Avg Tasks / Person</div><div id="kpiAvgPerPerson" class="kpi-val">0</div><div id="kpiTimePerPersonSub" class="kpi-sub"></div></div>
+    </div>
+
+    <!-- Per-Person Comparison Charts -->
+    <div class="chart-grid-2">
+      <div class="chart-card">
+        <div class="chart-head">
+          <h3>Tasks per Person</h3>
+          <span class="mute">Click a bar to focus</span>
+        </div>
+        <div class="chart-scroll"><div id="tasksWrap" class="chart-inner"><canvas id="tasksChart"></canvas></div></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-head">
+          <h3>Total Time per Person (minutes)</h3>
+          <span class="mute">Click a bar to focus</span>
+        </div>
+        <div class="chart-scroll"><div id="timeWrap" class="chart-inner"><canvas id="timeChart"></canvas></div></div>
+      </div>
+    </div>
+
+    <!-- Secondary Analytics Charts -->
+    <div class="chart-grid-3">
+      <div class="chart-card">
+        <div class="chart-head">
+          <h3>Avg Time / Task per Person (min)</h3>
+          <span class="mute">Click a bar to focus</span>
+        </div>
+        <div class="chart-scroll" style="max-height:240px"><div id="avgWrap" class="chart-inner"><canvas id="avgChart"></canvas></div></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-head">
+          <h3>Tasks by Hour of Day</h3>
+          <span id="hourlySub" class="mute">00:00 – 23:59</span>
+        </div>
+        <div class="chart-fixed"><canvas id="hourlyChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-head">
+          <h3>Daily Trend</h3>
+          <span id="dailySub" class="mute">Tasks per date</span>
+        </div>
+        <div class="chart-fixed"><canvas id="dailyChart"></canvas></div>
+      </div>
+    </div>
+
+    <div class="chart-grid-2">
+      <div class="chart-card">
+        <div class="chart-head">
+          <h3>Tasks by Project</h3>
+          <span id="projSub" class="mute">Filtered breakdown</span>
+        </div>
+        <div class="chart-scroll" style="max-height:260px"><div id="projWrap" class="chart-inner"><canvas id="projChart"></canvas></div></div>
+      </div>
+
+      <!-- Per-Person Summary Table -->
+      <div class="chart-card">
+        <div class="chart-head">
+          <h3>Per-Person Summary</h3>
+          <span class="mute">Click header to sort · click row to filter</span>
+        </div>
+        <div class="table-wrap summary-scroll">
+          <table>
+            <thead id="personHead">
+              <tr>
+                <th class="sortable" data-sort="label">Person</th>
+                <th class="sortable" data-sort="count">Tasks ▼</th>
+                <th class="sortable" data-sort="totalSec">Total Time</th>
+                <th class="sortable" data-sort="avgSec">Avg / Task</th>
+                <th class="sortable" data-sort="avgPageSec">Avg Page Sec</th>
+              </tr>
+            </thead>
+            <tbody id="personTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Detailed Task Log -->
+    <div class="card">
+      <div class="chart-head" style="margin-bottom:10px">
+        <h3>Task Logs <span id="logCount" class="mute"></span></h3>
+        <span id="pageInfo" class="mute"></span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th><th>Name</th><th>User ID</th><th>Project</th>
+              <th>Task</th><th>Start</th><th>End</th><th>Duration</th><th>Page Sec</th><th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button type="button" id="prevPage" class="sec">← Previous</button>
+        <span id="pageLabel" class="mute">Page 1</span>
+        <button type="button" id="nextPage" class="sec">Next →</button>
+      </div>
+    </div>
   </div>
 
 <script>
+  // ---- Config ----
   const SB_URL = 'https://hrwrqczicspfjzqkrqkq.supabase.co';
-  const SB_KEY = 'sb_publishable_c1XwYPfZSUay3aRdT6tr1A_7Mo4r5WT';
+  const SB_KEY = 'PASTE_FULL_SB_PUBLISHABLE_KEY_HERE';
   const sb = supabase.createClient(SB_URL, SB_KEY);
 
-  let rows = [], filterTimer = null, rtTimer = null;
+  const PAGE_FETCH = 1000;
+  const MAX_FETCH = 10000;
+  const LOG_PAGE_SIZE = 100;
+
+  // ---- State ----
+  let allRows = [];
+  let filteredRows = [];
+  let comparisonRows = [];
+  let peopleStats = [];
+  let currentPage = 1;
+  let sortCol = 'count';
+  let sortDir = -1; // -1 desc, 1 asc
+  let rtSub = null;
+  let rtTimer = null;
+  let searchTimer = null;
+  let initialized = false;
+  const charts = {};
+
   const $ = id => document.getElementById(id);
-  const escHtml = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-  const todayLocal = () => {
-    const d = new Date();
-    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  };
 
-  $('fDate').value = todayLocal();
+  // ---- Formatting & Helpers ----
+  const escHtml = s => String(s ?? '').replace(/[&<>"']/g, ch => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+  const pad2 = n => String(n).padStart(2, '0');
+  const localYmd = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 
-  // Filters run server-side so PostgreSQL uses the indexes created in Step 1
-  async function loadData() {
-    let q = sb.from('tasks').select('*').order('created_at', { ascending: false }).limit(1000);
-    const d = $('fDate').value;
-    const u = $('fUser').value.trim();
-    const p = $('fProj').value.trim();
-    if (d) q = q.eq('work_date', d);
-    if (u) q = q.eq('username', u);
-    if (p) q = q.eq('project', p);
-
-    const { data, error } = await q;
-    if (error) {
-      $('capNote').textContent = 'Error: ' + error.message;
-      return;
-    }
-    rows = data || [];
-    render();
+  function parseDurSec(dur) {
+    if (!dur) return 0;
+    const parts = String(dur).trim().split(':').map(Number);
+    if (parts.some(v => !isFinite(v))) return 0;
+    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+    if (parts.length === 2) return parts[0] * 60 + parts[1];
+    return 0;
   }
 
-  function render() {
-    $('count').textContent = rows.length;
-    $('capNote').textContent = rows.length === 1000 ? 'Showing latest 1,000 rows — add filters to narrow.' : '';
-    $('tbody').innerHTML = rows.map(r => {
+  function fmtDur(sec) {
+    const s = Math.round(Math.max(0, Number(sec) || 0));
+    return pad2(Math.floor(s / 3600)) + ':' + pad2(Math.floor((s % 3600) / 60)) + ':' + pad2(s % 60);
+  }
+
+  function fmtHM(sec) {
+    const s = Math.round(Math.max(0, Number(sec) || 0));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+    return h ? `${h}h ${pad2(m)}m` : `${m}m ${pad2(s % 60)}s`;
+  }
+
+  function personKey(r) {
+    return String(r.username || r.name || 'unknown').trim().toLowerCase();
+  }
+
+  function personLabel(r) {
+    const n = String(r.name || '').trim();
+    const u = String(r.username || '').trim();
+    if (n && u && n.toLowerCase() !== u.toLowerCase()) return `${n} (${u})`;
+    return n || u || 'Unknown';
+  }
+
+  function matchTime(rowTime, fromHM, toHM) {
+    if (!fromHM && !toHM) return true;
+    const t = String(rowTime || '').trim().slice(0, 8);
+    if (!/^\d{2}:\d{2}/.test(t)) return false;
+    const norm = t.length === 5 ? t + ':00' : t;
+    const lo = fromHM ? fromHM + ':00' : null;
+    const hi = toHM ? toHM + ':59' : null;
+    if (lo && hi) {
+      return lo <= hi ? (norm >= lo && norm <= hi) : (norm >= lo || norm <= hi);
+    }
+    return lo ? norm >= lo : norm <= hi;
+  }
+
+  function setStatus(text, isErr = false) {
+    $('statusNote').textContent = text;
+    $('statusNote').style.color = isErr ? 'var(--danger)' : 'var(--mute)';
+  }
+
+  function setPresetActive(name) {
+    document.querySelectorAll('.preset').forEach(b => b.classList.toggle('active', b.dataset.preset === name));
+  }
+
+  function applyPreset(name) {
+    const now = new Date();
+    let from = localYmd(now), to = localYmd(now);
+    if (name === 'yesterday') {
+      const y = localYmd(addDays(now, -1));
+      from = y; to = y;
+    } else if (name === '7d') {
+      from = localYmd(addDays(now, -6));
+    } else if (name === '30d') {
+      from = localYmd(addDays(now, -29));
+    } else if (name === 'month') {
+      from = localYmd(new Date(now.getFullYear(), now.getMonth(), 1));
+    }
+    $('fDateFrom').value = from;
+    $('fDateTo').value = to;
+    setPresetActive(name);
+    fetchRange();
+  }
+
+  // ---- Data Fetch (with automatic >1,000 row pagination) ----
+  async function fetchRange(keepPage = false) {
+    if (!SB_KEY || SB_KEY.startsWith('PASTE_')) {
+      setStatus('Paste your sb_publishable_... key into SB_KEY in index.html first.', true);
+      return;
+    }
+    let dFrom = $('fDateFrom').value;
+    let dTo = $('fDateTo').value;
+    if (dFrom && dTo && dFrom > dTo) {
+      [dFrom, dTo] = [dTo, dFrom];
+      $('fDateFrom').value = dFrom;
+      $('fDateTo').value = dTo;
+    }
+
+    setStatus('Loading tasks…');
+    let out = [], offset = 0, truncated = false;
+    try {
+      while (offset < MAX_FETCH) {
+        let q = sb.from('tasks').select('*');
+        if (dFrom) q = q.gte('work_date', dFrom);
+        if (dTo) q = q.lte('work_date', dTo);
+        q = q
+          .order('work_date', { ascending: false })
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: false })
+          .range(offset, offset + PAGE_FETCH - 1);
+
+        const { data, error } = await q;
+        if (error) throw error;
+        if (!data || !data.length) break;
+        out = out.concat(data);
+        if (data.length < PAGE_FETCH) break;
+        offset += PAGE_FETCH;
+        if (offset >= MAX_FETCH) truncated = true;
+      }
+    } catch (e) {
+      setStatus('Error loading data: ' + (e.message || e), true);
+      return;
+    }
+
+    allRows = out;
+    populateDropdowns();
+    applyFilters(keepPage);
+    $('lastUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+    setStatus(
+      truncated
+        ? `Loaded ${out.length.toLocaleString()} rows (safety cap hit — narrow date range for complete totals).`
+        : `Loaded ${out.length.toLocaleString()} task${out.length === 1 ? '' : 's'} for selected dates.`
+    );
+  }
+
+  function populateDropdowns() {
+    const curPerson = $('fPerson').value;
+    const curProj = $('fProject').value;
+
+    const pMap = new Map();
+    const projs = new Set();
+    for (const r of allRows) {
+      const k = personKey(r);
+      if (!pMap.has(k)) pMap.set(k, personLabel(r));
+      const pr = String(r.project || '').trim();
+      if (pr) projs.add(pr);
+    }
+
+    const pOpts = [...pMap.entries()].sort((a, b) => a[1].localeCompare(b[1]));
+    $('fPerson').innerHTML = '<option value="">All people</option>' +
+      pOpts.map(([k, lbl]) => `<option value="${escHtml(k)}">${escHtml(lbl)}</option>`).join('');
+    if (curPerson && pMap.has(curPerson)) $('fPerson').value = curPerson;
+
+    const projOpts = [...projs].sort((a, b) => a.localeCompare(b));
+    $('fProject').innerHTML = '<option value="">All projects</option>' +
+      projOpts.map(p => `<option value="${escHtml(p)}">${escHtml(p)}</option>`).join('');
+    if (curProj && projs.has(curProj)) $('fProject').value = curProj;
+  }
+
+  function applyFilters(keepPage = false) {
+    const selPerson = $('fPerson').value;
+    const selProj = $('fProject').value;
+    const tFrom = $('fTimeFrom').value;
+    const tTo = $('fTimeTo').value;
+    const q = $('fSearch').value.trim().toLowerCase();
+
+    // Rows matching Date + Time + Project + Search (used to keep per-person bars visible for jumping)
+    comparisonRows = allRows.filter(r => {
+      if (selProj && String(r.project || '').trim() !== selProj) return false;
+      if (!matchTime(r.start_time, tFrom, tTo)) return false;
+      if (q) {
+        const hay = [r.name, r.username, r.project, r.task_link, r.notes].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    // Rows matching ALL filters including selected Person
+    filteredRows = selPerson
+      ? comparisonRows.filter(r => personKey(r) === selPerson)
+      : comparisonRows;
+
+    if (!keepPage) currentPage = 1;
+    const maxPage = Math.max(1, Math.ceil(filteredRows.length / LOG_PAGE_SIZE));
+    if (currentPage > maxPage) currentPage = maxPage;
+
+    peopleStats = computePeople(comparisonRows);
+    renderBanner(selPerson);
+    renderKpis();
+    renderCharts();
+    renderPersonTable();
+    renderLogTable();
+  }
+
+  function computePeople(rows) {
+    const map = new Map();
+    for (const r of rows) {
+      const k = personKey(r);
+      let p = map.get(k);
+      if (!p) {
+        p = {
+          key: k,
+          label: personLabel(r),
+          name: String(r.name || '').trim(),
+          username: String(r.username || '').trim(),
+          count: 0,
+          totalSec: 0,
+          pageSum: 0,
+          pageCount: 0,
+          projects: new Set()
+        };
+        map.set(k, p);
+      }
+      p.count += 1;
+      p.totalSec += parseDurSec(r.duration);
+      if (r.page_seconds != null && r.page_seconds !== '' && isFinite(Number(r.page_seconds))) {
+        p.pageSum += Number(r.page_seconds);
+        p.pageCount += 1;
+      }
+      if (r.project) p.projects.add(String(r.project).trim());
+    }
+    return [...map.values()].map(p => ({
+      ...p,
+      avgSec: p.count ? p.totalSec / p.count : 0,
+      avgPageSec: p.pageCount ? p.pageSum / p.pageCount : null
+    }));
+  }
+
+  function renderBanner(selPerson) {
+    const b = $('personBanner');
+    if (!selPerson) { b.classList.add('hide'); return; }
+    const p = peopleStats.find(x => x.key === selPerson);
+    if (!p) { b.classList.add('hide'); return; }
+    b.classList.remove('hide');
+    $('personBannerText').innerHTML =
+      `Focused on <b>${escHtml(p.label)}</b> — <b>${p.count}</b> task${p.count === 1 ? '' : 's'}, ` +
+      `<b>${fmtDur(p.totalSec)}</b> total, avg <b>${fmtDur(p.avgSec)}</b>/task` +
+      (p.projects.size ? ` · Projects: ${escHtml([...p.projects].join(', '))}` : '');
+  }
+
+  function renderKpis() {
+    const n = filteredRows.length;
+    const uniq = new Set(filteredRows.map(personKey)).size;
+    let totalSec = 0, pSum = 0, pCnt = 0;
+    for (const r of filteredRows) {
+      totalSec += parseDurSec(r.duration);
+      if (r.page_seconds != null && r.page_seconds !== '' && isFinite(Number(r.page_seconds))) {
+        pSum += Number(r.page_seconds); pCnt += 1;
+      }
+    }
+    const avgSec = n ? totalSec / n : 0;
+    const avgPerPerson = uniq ? n / uniq : 0;
+    const timePerPerson = uniq ? totalSec / uniq : 0;
+
+    $('kpiTasks').textContent = n.toLocaleString();
+    $('kpiTasksSub').textContent = `${$('fDateFrom').value || 'start'} → ${$('fDateTo').value || 'end'}`;
+    $('kpiPeople').textContent = uniq.toLocaleString();
+    $('kpiPeopleSub').textContent = $('fPerson').value ? 'Focused on 1 person' : `${peopleStats.length} in current filter`;
+    $('kpiTotalTime').textContent = fmtDur(totalSec);
+    $('kpiTotalTimeSub').textContent = `${(totalSec / 3600).toFixed(2)} hours combined`;
+    $('kpiAvgTask').textContent = fmtDur(avgSec);
+    $('kpiAvgPageSub').textContent = pCnt ? `Avg page timer: ${Math.round(pSum / pCnt)}s` : 'No page timer values';
+    $('kpiAvgPerPerson').textContent = avgPerPerson.toFixed(1);
+    $('kpiTimePerPersonSub').textContent = uniq ? `Avg ${fmtHM(timePerPerson)} / person` : '—';
+  }
+
+  // ---- Charts ----
+  function destroyChart(id) {
+    if (charts[id]) { charts[id].destroy(); delete charts[id]; }
+  }
+
+  function togglePerson(key) {
+    $('fPerson').value = ($('fPerson').value === key) ? '' : key;
+    applyFilters();
+  }
+
+  function buildPersonBar(canvasId, wrapId, items, valFn, valueFmt, tooltipFn) {
+    destroyChart(canvasId);
+    const wrap = $(wrapId);
+    wrap.style.height = Math.max(220, items.length * 28 + 30) + 'px';
+    const sel = $('fPerson').value;
+    const keys = items.map(p => p.key);
+    const colors = items.map(p => !sel ? '#0b6e4f' : (p.key === sel ? '#d97706' : '#a7d1c3'));
+
+    charts[canvasId] = new Chart($(canvasId), {
+      type: 'bar',
+      data: {
+        labels: items.map(p => p.label),
+        datasets: [{
+          data: items.map(valFn),
+          backgroundColor: colors,
+          borderRadius: 4,
+          maxBarThickness: 22
+        }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 200 },
+        onClick: (_, elems) => { if (elems.length) togglePerson(keys[elems[0].index]); },
+        onHover: (e, elems) => { e.native.target.style.cursor = elems.length ? 'pointer' : 'default'; },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: ctx => tooltipFn(items[ctx.dataIndex])
+            }
+          }
+        },
+        scales: {
+          x: { beginAtZero: true, ticks: { callback: valueFmt, font: { size: 11 } }, grid: { color: '#edf0f4' } },
+          y: { ticks: { font: { size: 11 } }, grid: { display: false } }
+        }
+      }
+    });
+  }
+
+  function renderCharts() {
+    // 1. Tasks per Person
+    const byTasks = [...peopleStats].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    buildPersonBar(
+      'tasksChart', 'tasksWrap', byTasks,
+      p => p.count,
+      v => Number.isInteger(v) ? v : '',
+      p => `${p.count} tasks · ${fmtDur(p.totalSec)} total`
+    );
+
+    // 2. Total Time per Person (minutes)
+    const byTime = [...peopleStats].sort((a, b) => b.totalSec - a.totalSec || a.label.localeCompare(b.label));
+    buildPersonBar(
+      'timeChart', 'timeWrap', byTime,
+      p => +(p.totalSec / 60).toFixed(2),
+      v => v + 'm',
+      p => `${fmtDur(p.totalSec)} (${(p.totalSec / 3600).toFixed(2)} hrs) · ${p.count} tasks`
+    );
+
+    // 3. Avg Time / Task per Person (minutes)
+    const byAvg = [...peopleStats].sort((a, b) => b.avgSec - a.avgSec || a.label.localeCompare(b.label));
+    buildPersonBar(
+      'avgChart', 'avgWrap', byAvg,
+      p => +(p.avgSec / 60).toFixed(2),
+      v => v + 'm',
+      p => `Avg ${fmtDur(p.avgSec)} / task (${p.count} tasks)`
+    );
+
+    // 4. Tasks by Hour of Day (filteredRows)
+    const hours = new Array(24).fill(0);
+    for (const r of filteredRows) {
+      const m = String(r.start_time || '').match(/^(\d{2}):/);
+      if (m) { const h = Number(m[1]); if (h >= 0 && h < 24) hours[h] += 1; }
+    }
+    destroyChart('hourlyChart');
+    $('hourlySub').textContent = $('fPerson').value ? 'Selected person' : 'All filtered rows';
+    charts.hourlyChart = new Chart($('hourlyChart'), {
+      type: 'bar',
+      data: {
+        labels: hours.map((_, h) => pad2(h)),
+        datasets: [{ data: hours, backgroundColor: '#2563eb', borderRadius: 3 }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 200 },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { title: c => c[0].label + ':00 – ' + c[0].label + ':59', label: c => `${c.raw} tasks` } } },
+        scales: {
+          x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+          y: { beginAtZero: true, ticks: { precision: 0, font: { size: 11 } }, grid: { color: '#edf0f4' } }
+        }
+      }
+    });
+
+    // 5. Daily Trend (filteredRows)
+    const dayMap = new Map();
+    for (const r of filteredRows) {
+      const d = String(r.work_date || 'Unknown');
+      dayMap.set(d, (dayMap.get(d) || 0) + 1);
+    }
+    const dayEntries = [...dayMap.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    destroyChart('dailyChart');
+    $('dailySub').textContent = `${dayEntries.length} day${dayEntries.length === 1 ? '' : 's'}`;
+    charts.dailyChart = new Chart($('dailyChart'), {
+      type: dayEntries.length <= 2 ? 'bar' : 'line',
+      data: {
+        labels: dayEntries.map(x => x[0]),
+        datasets: [{
+          data: dayEntries.map(x => x[1]),
+          backgroundColor: dayEntries.length <= 2 ? '#0b6e4f' : 'rgba(11,110,79,0.14)',
+          borderColor: '#0b6e4f',
+          borderWidth: 2,
+          fill: dayEntries.length > 2,
+          tension: 0.25,
+          pointRadius: 3
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 200 },
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${c.raw} tasks` } } },
+        scales: {
+          x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 45 } },
+          y: { beginAtZero: true, ticks: { precision: 0, font: { size: 11 } }, grid: { color: '#edf0f4' } }
+        }
+      }
+    });
+
+    // 6. Tasks by Project (filteredRows)
+    const projMap = new Map();
+    for (const r of filteredRows) {
+      const p = String(r.project || '(blank)').trim() || '(blank)';
+      const cur = projMap.get(p) || { count: 0, sec: 0 };
+      cur.count += 1; cur.sec += parseDurSec(r.duration);
+      projMap.set(p, cur);
+    }
+    const projItems = [...projMap.entries()].sort((a, b) => b[1].count - a[1].count);
+    destroyChart('projChart');
+    $('projWrap').style.height = Math.max(220, projItems.length * 30 + 30) + 'px';
+    $('projSub').textContent = `${projItems.length} project${projItems.length === 1 ? '' : 's'}`;
+    charts.projChart = new Chart($('projChart'), {
+      type: 'bar',
+      data: {
+        labels: projItems.map(x => x[0]),
+        datasets: [{ data: projItems.map(x => x[1].count), backgroundColor: '#7c3aed', borderRadius: 4, maxBarThickness: 24 }]
+      },
+      options: {
+        indexAxis: 'y',
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 200 },
+        plugins: {
+          legend: { display: false },
+          tooltip: { callbacks: { label: c => `${projItems[c.dataIndex][1].count} tasks · ${fmtDur(projItems[c.dataIndex][1].sec)}` } }
+        },
+        scales: {
+          x: { beginAtZero: true, ticks: { precision: 0, font: { size: 11 } }, grid: { color: '#edf0f4' } },
+          y: { ticks: { font: { size: 11 } }, grid: { display: false } }
+        }
+      }
+    });
+  }
+
+  // ---- Per-Person Summary Table ----
+  function renderPersonTable() {
+    const sel = $('fPerson').value;
+    const sorted = [...peopleStats].sort((a, b) => {
+      if (sortCol === 'label') return a.label.localeCompare(b.label) * sortDir;
+      const av = a[sortCol] ?? -1, bv = b[sortCol] ?? -1;
+      return (av - bv) * sortDir;
+    });
+
+    // Update header sort arrows
+    const labels = { label: 'Person', count: 'Tasks', totalSec: 'Total Time', avgSec: 'Avg / Task', avgPageSec: 'Avg Page Sec' };
+    document.querySelectorAll('#personHead th[data-sort]').forEach(th => {
+      const col = th.dataset.sort;
+      th.textContent = labels[col] + (col === sortCol ? (sortDir === -1 ? ' ▼' : ' ▲') : '');
+    });
+
+    if (!sorted.length) {
+      $('personTbody').innerHTML = '<tr><td colspan="5" class="empty">No matching data.</td></tr>';
+      return;
+    }
+
+    $('personTbody').innerHTML = sorted.map(p => `
+      <tr class="clickable ${p.key === sel ? 'active-row' : ''}" data-key="${escHtml(p.key)}">
+        <td><b>${escHtml(p.label)}</b></td>
+        <td class="num">${p.count}</td>
+        <td class="num">${fmtDur(p.totalSec)}</td>
+        <td class="num">${fmtDur(p.avgSec)}</td>
+        <td class="num">${p.avgPageSec != null ? Math.round(p.avgPageSec) + 's' : '—'}</td>
+      </tr>`).join('');
+  }
+
+  // ---- Detailed Task Table (paginated) ----
+  function renderLogTable() {
+    const total = filteredRows.length;
+    const totalPages = Math.max(1, Math.ceil(total / LOG_PAGE_SIZE));
+    const start = (currentPage - 1) * LOG_PAGE_SIZE;
+    const slice = filteredRows.slice(start, start + LOG_PAGE_SIZE);
+
+    $('logCount').textContent = `(${total.toLocaleString()} matching)`;
+    $('pageInfo').textContent = total ? `Showing ${start + 1}–${start + slice.length} of ${total.toLocaleString()}` : '';
+    $('pageLabel').textContent = `Page ${currentPage} of ${totalPages}`;
+    $('prevPage').disabled = currentPage <= 1;
+    $('nextPage').disabled = currentPage >= totalPages;
+
+    if (!slice.length) {
+      $('tbody').innerHTML = '<tr><td colspan="10" class="empty">No tasks match the current filters.</td></tr>';
+      return;
+    }
+
+    $('tbody').innerHTML = slice.map(r => {
       const link = String(r.task_link || '');
       const taskCell = /^https?:\/\//i.test(link)
         ? `<a href="${escHtml(link)}" target="_blank" rel="noopener">Link</a>`
         : escHtml(link);
       return `
         <tr>
-          <td>${escHtml(r.work_date)}</td>
+          <td class="num" style="white-space:nowrap">${escHtml(r.work_date)}</td>
           <td>${escHtml(r.name)}</td>
           <td>${escHtml(r.username)}</td>
           <td>${escHtml(r.project)}</td>
           <td>${taskCell}</td>
-          <td>${escHtml(r.start_time)}</td>
-          <td>${escHtml(r.end_time)}</td>
-          <td><b>${escHtml(r.duration)}</b></td>
-          <td>${r.page_seconds ?? ''}</td>
-          <td>${escHtml(r.notes)}</td>
+          <td class="num">${escHtml(r.start_time)}</td>
+          <td class="num">${escHtml(r.end_time)}</td>
+          <td class="num"><b>${escHtml(r.duration)}</b></td>
+          <td class="num">${r.page_seconds ?? ''}</td>
+          <td class="notes-col">${escHtml(r.notes)}</td>
         </tr>`;
     }).join('');
   }
 
-  function exportCsv() {
-    const cols = ['work_date', 'name', 'username', 'project', 'task_link', 'notes', 'start_time', 'end_time', 'duration', 'page_seconds'];
+  // ---- CSV Exports ----
+  function downloadCsv(filename, header, dataRows) {
     const esc = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-    const csv = '\ufeff' + [cols.join(','), ...rows.map(r => cols.map(c => esc(r[c])).join(','))].join('\r\n');
+    const csv = '\ufeff' + [header.map(esc).join(','), ...dataRows.map(r => r.map(esc).join(','))].join('\r\n');
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-    a.download = 'Tasks_' + ($('fDate').value || 'all') + '.csv';
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = filename;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  function scheduleFilter() {
-    clearTimeout(filterTimer);
-    filterTimer = setTimeout(loadData, 350);
+  function exportTaskCsv() {
+    const cols = ['work_date', 'name', 'username', 'project', 'task_link', 'notes', 'start_time', 'end_time', 'duration', 'page_seconds'];
+    const tag = `${$('fDateFrom').value || 'all'}_to_${$('fDateTo').value || 'all'}`;
+    downloadCsv(`Tasks_${tag}.csv`, cols, filteredRows.map(r => cols.map(c => r[c] ?? '')));
   }
 
+  function exportPeopleCsv() {
+    const header = ['Person', 'Name', 'User ID', 'Tasks', 'Total Time', 'Total Minutes', 'Avg Time', 'Avg Page Seconds', 'Projects'];
+    const sorted = [...peopleStats].sort((a, b) => b.count - a.count);
+    const tag = `${$('fDateFrom').value || 'all'}_to_${$('fDateTo').value || 'all'}`;
+    downloadCsv(
+      `Person_Summary_${tag}.csv`,
+      header,
+      sorted.map(p => [
+        p.label, p.name, p.username, p.count,
+        fmtDur(p.totalSec), (p.totalSec / 60).toFixed(2),
+        fmtDur(p.avgSec), p.avgPageSec != null ? Math.round(p.avgPageSec) : '',
+        [...p.projects].join('; ')
+      ])
+    );
+  }
+
+  // ---- Realtime ----
   function scheduleRtReload() {
+    if (!$('liveToggle').checked) return;
+    const today = localYmd(new Date());
+    const dTo = $('fDateTo').value;
+    if (dTo && dTo < today) return; // Don't interrupt historical browsing
     clearTimeout(rtTimer);
-    rtTimer = setTimeout(loadData, 1500);
+    rtTimer = setTimeout(() => fetchRange(true), 2000);
+  }
+
+  // ---- Event Listeners (bound once) ----
+  function bindEvents() {
+    if (initialized) return;
+    initialized = true;
+
+    document.querySelectorAll('.preset').forEach(btn => {
+      btn.onclick = () => applyPreset(btn.dataset.preset);
+    });
+
+    $('fDateFrom').onchange = () => { setPresetActive(''); fetchRange(); };
+    $('fDateTo').onchange = () => { setPresetActive(''); fetchRange(); };
+    $('fTimeFrom').onchange = () => applyFilters();
+    $('fTimeTo').onchange = () => applyFilters();
+    $('fPerson').onchange = () => applyFilters();
+    $('fProject').onchange = () => applyFilters();
+    $('fSearch').oninput = () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => applyFilters(), 200);
+    };
+
+    $('clearPersonBtn').onclick = () => { $('fPerson').value = ''; applyFilters(); };
+    $('refreshBtn').onclick = () => fetchRange(true);
+    $('resetBtn').onclick = () => {
+      $('fTimeFrom').value = '';
+      $('fTimeTo').value = '';
+      $('fPerson').value = '';
+      $('fProject').value = '';
+      $('fSearch').value = '';
+      applyPreset('today');
+    };
+    $('exportRowsBtn').onclick = exportTaskCsv;
+    $('exportPeopleBtn').onclick = exportPeopleCsv;
+
+    $('liveToggle').onchange = () => {
+      const on = $('liveToggle').checked;
+      $('liveDot').classList.toggle('off', !on);
+      $('liveLabel').textContent = on ? 'Live' : 'Paused';
+    };
+
+    $('personHead').onclick = e => {
+      const th = e.target.closest('th[data-sort]');
+      if (!th) return;
+      const col = th.dataset.sort;
+      if (sortCol === col) sortDir *= -1;
+      else { sortCol = col; sortDir = col === 'label' ? 1 : -1; }
+      renderPersonTable();
+    };
+    $('personTbody').onclick = e => {
+      const tr = e.target.closest('tr[data-key]');
+      if (tr) togglePerson(tr.dataset.key);
+    };
+
+    $('prevPage').onclick = () => { if (currentPage > 1) { currentPage--; renderLogTable(); } };
+    $('nextPage').onclick = () => {
+      const maxP = Math.max(1, Math.ceil(filteredRows.length / LOG_PAGE_SIZE));
+      if (currentPage < maxP) { currentPage++; renderLogTable(); }
+    };
+
+    $('logoutBtn').onclick = async () => {
+      await sb.auth.signOut();
+      location.reload();
+    };
   }
 
   async function initApp() {
+    bindEvents();
     $('loginBox').classList.add('hide');
     $('app').classList.remove('hide');
-    await loadData();
-    sb.channel('tasks-live')
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks' }, scheduleRtReload)
-      .subscribe();
+    if (!$('fDateFrom').value) applyPreset('today');
+    else await fetchRange();
+
+    if (!rtSub) {
+      rtSub = sb.channel('tasks-live')
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks' }, scheduleRtReload)
+        .subscribe();
+    }
   }
 
-  $('loginBtn').onclick = async () => {
+  $('loginForm').onsubmit = async e => {
+    e.preventDefault();
     $('loginErr').textContent = '';
     const { error } = await sb.auth.signInWithPassword({ email: $('email').value, password: $('pass').value });
     if (error) $('loginErr').textContent = error.message;
     else initApp();
   };
-  $('logoutBtn').onclick = async () => { await sb.auth.signOut(); location.reload(); };
-  $('refreshBtn').onclick = loadData;
-  $('fDate').onchange = loadData;
-  $('fUser').oninput = scheduleFilter;
-  $('fProj').oninput = scheduleFilter;
-  $('exportBtn').onclick = exportCsv;
 
   sb.auth.getSession().then(({ data }) => { if (data.session) initApp(); });
 </script>
