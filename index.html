@@ -1,0 +1,168 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Task Time Monitor</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font: 14px/1.4 system-ui, sans-serif; margin: 24px; background: #f6f8fa; color: #1b2430; }
+    .card { background: #fff; border: 1px solid #d5dbe3; border-radius: 6px; padding: 16px; margin-bottom: 16px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    input, button { padding: 8px 10px; border: 1px solid #d5dbe3; border-radius: 4px; font: inherit; }
+    button { background: #0b6e4f; color: #fff; border-color: #0b6e4f; cursor: pointer; }
+    button.sec { background: #fff; color: #1b2430; border-color: #d5dbe3; }
+    table { width: 100%; border-collapse: collapse; background: #fff; font-size: 13px; }
+    th, td { border: 1px solid #e2e8f0; padding: 8px; text-align: left; word-break: break-word; }
+    th { background: #f1f5f9; }
+    .hide { display: none; }
+    .stat { font-size: 20px; font-weight: 700; color: #0b6e4f; }
+    .note { color: #667085; font-size: 12px; }
+  </style>
+</head>
+<body>
+
+  <!-- Login Screen -->
+  <div id="loginBox" class="card" style="max-width:340px;margin:80px auto;">
+    <h3 style="margin-top:0">Manager Login</h3>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <input id="email" type="email" placeholder="Manager email">
+      <input id="pass" type="password" placeholder="Password">
+      <button id="loginBtn">Sign In</button>
+      <div id="loginErr" style="color:#b42318"></div>
+    </div>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="app" class="hide">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+      <h2 style="margin:0">Live Task Monitor</h2>
+      <button id="logoutBtn" class="sec">Logout</button>
+    </div>
+
+    <div class="card row">
+      <input id="fDate" type="date">
+      <input id="fUser" placeholder="Exact User ID">
+      <input id="fProj" placeholder="Exact Project">
+      <button id="refreshBtn">Refresh</button>
+      <button id="exportBtn" class="sec">Export CSV</button>
+      <div style="margin-left:auto;text-align:right">
+        <div>Total Tasks: <span id="count" class="stat">0</span></div>
+        <div id="capNote" class="note"></div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th><th>Name</th><th>User ID</th><th>Project</th>
+          <th>Task</th><th>Start</th><th>End</th><th>Duration</th><th>Page Sec</th><th>Notes</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+<script>
+  const SB_URL = 'https://hrwrqczicspfjzqkrqkq.supabase.co';
+  const SB_KEY = 'sb_publishable_c1XwYPfZSUay3aRdT6tr1A_7Mo4r5WT';
+  const sb = supabase.createClient(SB_URL, SB_KEY);
+
+  let rows = [], filterTimer = null, rtTimer = null;
+  const $ = id => document.getElementById(id);
+  const escHtml = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  const todayLocal = () => {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  };
+
+  $('fDate').value = todayLocal();
+
+  // Filters run server-side so PostgreSQL uses the indexes created in Step 1
+  async function loadData() {
+    let q = sb.from('tasks').select('*').order('created_at', { ascending: false }).limit(1000);
+    const d = $('fDate').value;
+    const u = $('fUser').value.trim();
+    const p = $('fProj').value.trim();
+    if (d) q = q.eq('work_date', d);
+    if (u) q = q.eq('username', u);
+    if (p) q = q.eq('project', p);
+
+    const { data, error } = await q;
+    if (error) {
+      $('capNote').textContent = 'Error: ' + error.message;
+      return;
+    }
+    rows = data || [];
+    render();
+  }
+
+  function render() {
+    $('count').textContent = rows.length;
+    $('capNote').textContent = rows.length === 1000 ? 'Showing latest 1,000 rows — add filters to narrow.' : '';
+    $('tbody').innerHTML = rows.map(r => {
+      const link = String(r.task_link || '');
+      const taskCell = /^https?:\/\//i.test(link)
+        ? `<a href="${escHtml(link)}" target="_blank" rel="noopener">Link</a>`
+        : escHtml(link);
+      return `
+        <tr>
+          <td>${escHtml(r.work_date)}</td>
+          <td>${escHtml(r.name)}</td>
+          <td>${escHtml(r.username)}</td>
+          <td>${escHtml(r.project)}</td>
+          <td>${taskCell}</td>
+          <td>${escHtml(r.start_time)}</td>
+          <td>${escHtml(r.end_time)}</td>
+          <td><b>${escHtml(r.duration)}</b></td>
+          <td>${r.page_seconds ?? ''}</td>
+          <td>${escHtml(r.notes)}</td>
+        </tr>`;
+    }).join('');
+  }
+
+  function exportCsv() {
+    const cols = ['work_date', 'name', 'username', 'project', 'task_link', 'notes', 'start_time', 'end_time', 'duration', 'page_seconds'];
+    const esc = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const csv = '\ufeff' + [cols.join(','), ...rows.map(r => cols.map(c => esc(r[c])).join(','))].join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = 'Tasks_' + ($('fDate').value || 'all') + '.csv';
+    a.click();
+  }
+
+  function scheduleFilter() {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(loadData, 350);
+  }
+
+  function scheduleRtReload() {
+    clearTimeout(rtTimer);
+    rtTimer = setTimeout(loadData, 1500);
+  }
+
+  async function initApp() {
+    $('loginBox').classList.add('hide');
+    $('app').classList.remove('hide');
+    await loadData();
+    sb.channel('tasks-live')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'tasks' }, scheduleRtReload)
+      .subscribe();
+  }
+
+  $('loginBtn').onclick = async () => {
+    $('loginErr').textContent = '';
+    const { error } = await sb.auth.signInWithPassword({ email: $('email').value, password: $('pass').value });
+    if (error) $('loginErr').textContent = error.message;
+    else initApp();
+  };
+  $('logoutBtn').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  $('refreshBtn').onclick = loadData;
+  $('fDate').onchange = loadData;
+  $('fUser').oninput = scheduleFilter;
+  $('fProj').oninput = scheduleFilter;
+  $('exportBtn').onclick = exportCsv;
+
+  sb.auth.getSession().then(({ data }) => { if (data.session) initApp(); });
+</script>
+</body>
+</html>
