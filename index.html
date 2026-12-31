@@ -712,7 +712,7 @@
 <script>
   // ---- Config ----
   const SB_URL = 'https://hrwrqczicspfjzqkrqkq.supabase.co';
-  const SB_KEY = 'sb_publishable_c1XwYPfZSUay3aRdT6tr1A_7Mo4r5WT';
+  const SB_KEY = 'PASTE_FULL_SB_PUBLISHABLE_KEY_HERE';
   const sb = supabase.createClient(SB_URL, SB_KEY);
 
   const PAGE_FETCH = 1000;
@@ -1208,4 +1208,379 @@
       datasets.push({
         type: labels.length > 2 ? 'line' : 'bar',
         label: 'Extension Tasks',
-        data: labels.map(d => (dailyMap.get(d
+        data: labels.map(d => (dailyMap.get(d)?.ext) || 0),
+        borderColor: '#d97706',
+        backgroundColor: labels.length > 2 ? 'rgba(217,119,6,0.12)' : 'rgba(217,119,6,0.75)',
+        borderWidth: 2,
+        tension: 0.25,
+        pointRadius: 3,
+        borderDash: labels.length > 2 ? [4, 3] : undefined,
+        yAxisID: countAxis,
+        maxBarThickness: 32
+      });
+    }
+
+    const scales = {
+      x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 45 } }
+    };
+    if (wantBillable) {
+      scales.yHours = {
+        position: 'left',
+        beginAtZero: true,
+        ticks: { callback: v => v + 'h', font: { size: 11 } },
+        grid: { color: '#f1f5f9' }
+      };
+    }
+    if (wantTasks || wantExt) {
+      scales.yCount = {
+        position: wantBillable ? 'right' : 'left',
+        beginAtZero: true,
+        ticks: { precision: 0, font: { size: 11 } },
+        grid: { display: !wantBillable, color: '#f1f5f9' }
+      };
+    }
+
+    $('personChartTitle').textContent = `${p.name} (${dFrom === dTo ? dFrom : dFrom + ' → ' + dTo})`;
+    $('personChartBox').classList.remove('hide');
+    if (personChartInst) personChartInst.destroy();
+    personChartInst = new Chart($('personChart'), {
+      type: 'bar',
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+        scales
+      }
+    });
+  }
+
+  function buildCompareGraph() {
+    const wantBillable = $('cmpBillable').checked;
+    const wantTasks = $('cmpTasks').checked;
+    const wantExt = $('cmpExt').checked;
+    if (!wantBillable && !wantTasks && !wantExt) {
+      showNotice('Check at least one data type (Billable Hours, Tasks Completed, or Extension Tasks) before clicking Generate Graph.');
+      return;
+    }
+    const selPeople = people.filter(p => checkedKeys.has(p.key));
+    if (!selPeople.length) return;
+
+    const labels = selPeople.map(p => p.name);
+    const datasets = [];
+    if (wantBillable) {
+      datasets.push({
+        label: 'Billable Hours',
+        data: selPeople.map(p => +(p.billableSec / 3600).toFixed(2)),
+        backgroundColor: '#4f46e5',
+        borderRadius: 5,
+        yAxisID: 'yHours'
+      });
+    }
+    if (wantTasks) {
+      datasets.push({
+        label: 'Tasks Completed',
+        data: selPeople.map(p => p.tasksCompleted),
+        backgroundColor: '#16a34a',
+        borderRadius: 5,
+        yAxisID: 'yCount'
+      });
+    }
+    if (wantExt) {
+      datasets.push({
+        label: 'Extension Tasks',
+        data: selPeople.map(p => p.extTasks),
+        backgroundColor: '#d97706',
+        borderRadius: 5,
+        yAxisID: 'yCount'
+      });
+    }
+
+    const scales = { x: { grid: { display: false }, ticks: { font: { size: 11 } } } };
+    if (wantBillable) {
+      scales.yHours = {
+        position: 'left',
+        beginAtZero: true,
+        ticks: { callback: v => v + 'h', font: { size: 11 } },
+        grid: { color: '#f1f5f9' }
+      };
+    }
+    if (wantTasks || wantExt) {
+      scales.yCount = {
+        position: wantBillable ? 'right' : 'left',
+        beginAtZero: true,
+        ticks: { precision: 0, font: { size: 11 } },
+        grid: { display: !wantBillable, color: '#f1f5f9' }
+      };
+    }
+
+    $('compareTitle').textContent = `Comparison (${selPeople.length} selected · ${$('fDateFrom').value} to ${$('fDateTo').value})`;
+    $('compareModal').classList.remove('hide');
+    if (compareChartInst) compareChartInst.destroy();
+    compareChartInst = new Chart($('compareChart'), {
+      type: 'bar',
+      data: { labels, datasets },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } },
+        scales
+      }
+    });
+  }
+
+  // ---- Manage Team & Projects ----
+  function renderManageLists() {
+    $('manageEmpList').innerHTML = employees.length
+      ? employees.map(e => `
+          <div class="manage-row">
+            <div>
+              <b>${escHtml(e.name)}</b>
+              <span class="muted"> · ${escHtml(e.username)} · ${escHtml(e.project)}</span>
+            </div>
+            <div class="manage-actions">
+              <button type="button" data-edit-emp="${e.id}">Edit</button>
+              <button type="button" data-del-emp="${e.id}" style="color:var(--danger);">Remove</button>
+            </div>
+          </div>`).join('')
+      : '<div class="empty-state" style="padding:18px;">No employees added yet.</div>';
+
+    $('manageProjList').innerHTML = projects.length
+      ? projects.map(pr => `
+          <div class="manage-row">
+            <b>${escHtml(pr.name)}</b>
+            <div class="manage-actions">
+              <button type="button" data-del-proj="${pr.id}" style="color:var(--danger);">Remove</button>
+            </div>
+          </div>`).join('')
+      : '<div class="empty-state" style="padding:18px;">No projects added yet.</div>';
+  }
+
+  function resetEmpForm() {
+    $('empEditId').value = '';
+    $('empName').value = '';
+    $('empUser').value = '';
+    $('empRole').value = '';
+    $('empSaveBtn').textContent = 'Add Employee';
+    $('empCancelEditBtn').classList.add('hide');
+    $('empErr').textContent = '';
+  }
+
+  function openManageModal(prefill) {
+    resetEmpForm();
+    $('projErr').textContent = '';
+    switchTab('emp');
+    if (prefill) {
+      $('empName').value = prefill.name || '';
+      $('empUser').value = prefill.username || '';
+      $('empRole').value = prefill.role || '';
+      if (prefill.project && [...$('empProj').options].some(o => o.value === prefill.project)) {
+        $('empProj').value = prefill.project;
+      }
+    }
+    $('manageModal').classList.remove('hide');
+  }
+
+  function switchTab(name) {
+    $('tabEmp').classList.toggle('active', name === 'emp');
+    $('tabProj').classList.toggle('active', name === 'proj');
+    $('paneEmp').classList.toggle('hide', name !== 'emp');
+    $('paneProj').classList.toggle('hide', name !== 'proj');
+  }
+
+  // ---- Events ----
+  function bindEvents() {
+    if (bound) return;
+    bound = true;
+
+    document.querySelectorAll('.chip[data-range]').forEach(btn => {
+      btn.onclick = () => applyDatePreset(btn.dataset.range);
+    });
+
+    document.querySelectorAll('.chip[data-quick]').forEach(btn => {
+      btn.onclick = () => {
+        const mode = btn.dataset.quick;
+        if (mode === 'all') { $('fMinHours').value = ''; $('fMinTasks').value = ''; }
+        else if (mode === '6h') { $('fMinHours').value = '6'; $('fMinTasks').value = ''; }
+        else if (mode === '150t') { $('fMinHours').value = ''; $('fMinTasks').value = '150'; }
+        else if (mode === 'both') { $('fMinHours').value = '6'; $('fMinTasks').value = '150'; }
+        setActiveQuickChip(mode);
+        applyFilters();
+      };
+    });
+
+    $('fDateFrom').onchange = () => { setActiveRangeChip(''); loadData(); };
+    $('fDateTo').onchange = () => { setActiveRangeChip(''); loadData(); };
+    $('fProject').onchange = applyFilters;
+    $('fSearch').oninput = applyFilters;
+    $('fMinHours').oninput = () => { setActiveQuickChip(''); applyFilters(); };
+    $('fMinTasks').oninput = () => { setActiveQuickChip(''); applyFilters(); };
+    $('refreshBtn').onclick = loadData;
+
+    $('empList').onclick = e => {
+      const chk = e.target.closest('input.emp-check');
+      if (chk) {
+        const k = chk.dataset.chk;
+        if (chk.checked) checkedKeys.add(k); else checkedKeys.delete(k);
+        renderCompareBar();
+        return;
+      }
+      const row = e.target.closest('.emp-row');
+      if (!row) return;
+      activeKey = row.dataset.key;
+      hidePersonGraph();
+      renderEmpList($('fMinHours').value.trim() !== '' || $('fMinTasks').value.trim() !== '');
+      renderDetail();
+    };
+
+    $('dAddRosterBtn').onclick = () => {
+      const p = people.find(x => x.key === activeKey);
+      if (p) openManageModal(p);
+    };
+
+    $('personGraphBtn').onclick = buildPersonGraph;
+    $('hidePersonGraphBtn').onclick = hidePersonGraph;
+
+    $('generateCompareBtn').onclick = buildCompareGraph;
+    $('clearSelBtn').onclick = () => { checkedKeys.clear(); applyFilters(); };
+    $('closeCompareBtn').onclick = () => $('compareModal').classList.add('hide');
+
+    $('manageBtn').onclick = () => openManageModal();
+    $('closeManageBtn').onclick = () => $('manageModal').classList.add('hide');
+    $('tabEmp').onclick = () => switchTab('emp');
+    $('tabProj').onclick = () => switchTab('proj');
+    $('empCancelEditBtn').onclick = resetEmpForm;
+
+    $('empForm').onsubmit = async e => {
+      e.preventDefault();
+      $('empErr').textContent = '';
+      const id = $('empEditId').value;
+      const payload = {
+        name: $('empName').value.trim(),
+        username: $('empUser').value.trim(),
+        project: $('empProj').value || 'soundwave human caption',
+        role: $('empRole').value.trim() || 'Junior Data Analyst, Data & Analytics',
+        updated_at: new Date().toISOString()
+      };
+      if (!payload.name || !payload.username) {
+        $('empErr').textContent = 'Name and username are required.';
+        return;
+      }
+      const res = id
+        ? await sb.from('employees').update(payload).eq('id', Number(id))
+        : await sb.from('employees').insert(payload);
+      if (res.error) {
+        $('empErr').textContent = res.error.message;
+        return;
+      }
+      resetEmpForm();
+      await loadDirectory();
+      buildPeopleModel();
+      applyFilters();
+    };
+
+    $('manageEmpList').onclick = e => {
+      const editBtn = e.target.closest('button[data-edit-emp]');
+      if (editBtn) {
+        const emp = employees.find(x => String(x.id) === editBtn.dataset.editEmp);
+        if (!emp) return;
+        $('empEditId').value = emp.id;
+        $('empName').value = emp.name;
+        $('empUser').value = emp.username;
+        $('empRole').value = emp.role || '';
+        if ([...$('empProj').options].some(o => o.value === emp.project)) $('empProj').value = emp.project;
+        $('empSaveBtn').textContent = 'Save Changes';
+        $('empCancelEditBtn').classList.remove('hide');
+        return;
+      }
+      const delBtn = e.target.closest('button[data-del-emp]');
+      if (delBtn) {
+        const emp = employees.find(x => String(x.id) === delBtn.dataset.delEmp);
+        if (!emp) return;
+        askConfirm('Remove Employee', `Remove "${emp.name}" (${emp.username}) from selectable employees? Existing historical logs stay saved.`, 'Remove', async () => {
+          const { error } = await sb.from('employees').delete().eq('id', emp.id);
+          if (error) showNotice('Could not remove employee: ' + error.message);
+          await loadDirectory();
+          buildPeopleModel();
+          applyFilters();
+        });
+      }
+    };
+
+    $('projForm').onsubmit = async e => {
+      e.preventDefault();
+      $('projErr').textContent = '';
+      const name = $('newProjName').value.trim();
+      if (!name) return;
+      const { error } = await sb.from('projects').insert({ name });
+      if (error) { $('projErr').textContent = error.message; return; }
+      $('newProjName').value = '';
+      await loadDirectory();
+      syncProjectSelects();
+    };
+
+    $('manageProjList').onclick = e => {
+      const delBtn = e.target.closest('button[data-del-proj]');
+      if (!delBtn) return;
+      const pr = projects.find(x => String(x.id) === delBtn.dataset.delProj);
+      if (!pr) return;
+      askConfirm('Remove Project', `Remove "${pr.name}" from the project list?`, 'Remove', async () => {
+        const { error } = await sb.from('projects').delete().eq('id', pr.id);
+        if (error) showNotice('Could not remove project: ' + error.message);
+        await loadDirectory();
+        syncProjectSelects();
+      });
+    };
+
+    $('logoutBtn').onclick = () => {
+      askConfirm('Confirm Logout', 'Sign out of Task Monitor on this browser?', 'Logout', async () => {
+        await sb.auth.signOut();
+        location.reload();
+      });
+    };
+
+    $('confirmCancelBtn').onclick = closeConfirm;
+    $('confirmOkBtn').onclick = async () => {
+      const fn = confirmAction;
+      closeConfirm();
+      if (fn) await fn();
+    };
+    ['confirmModal', 'compareModal', 'manageModal'].forEach(id => {
+      $(id).onclick = e => { if (e.target === $(id)) $(id).classList.add('hide'); };
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeConfirm();
+        $('compareModal').classList.add('hide');
+        $('manageModal').classList.add('hide');
+      }
+    });
+  }
+
+  async function initApp(session) {
+    bindEvents();
+    const user = session.user;
+    const rawName = (user.user_metadata && user.user_metadata.full_name) || (user.email ? user.email.split('@')[0] : 'Manager');
+    $('mgrName').textContent = rawName;
+    $('mgrRole').textContent = user.email || 'Manager';
+    $('mgrAvatar').textContent = rawName.trim().charAt(0).toUpperCase();
+
+    $('loginBox').classList.add('hide');
+    $('app').classList.remove('hide');
+    setActiveQuickChip('all');
+    applyDatePreset('today');
+  }
+
+  $('loginForm').onsubmit = async e => {
+    e.preventDefault();
+    $('loginErr').textContent = '';
+    const { data, error } = await sb.auth.signInWithPassword({ email: $('email').value, password: $('pass').value });
+    if (error) $('loginErr').textContent = error.message;
+    else initApp(data.session);
+  };
+
+  sb.auth.getSession().then(({ data }) => { if (data.session) initApp(data.session); });
+</script>
+</body>
+</html>
