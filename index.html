@@ -7,705 +7,409 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js"></script>
   <style>
-    :root {
-      --bg: #ffffff;
-      --surface: #f8fafc;
-      --pill: #f1f3f5;
-      --ink: #111827;
-      --sub: #6b7280;
-      --line: #e5e7eb;
-      --indigo: #4f46e5;
-      --indigo-soft: #eef2ff;
-      --avatar: #b8bcc4;
-      --green: #16a34a;
-      --amber: #d97706;
-      --danger: #dc2626;
-      --danger-soft: #fef2f2;
-    }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      background: var(--bg);
-      color: var(--ink);
-      font: 14px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
-    }
-    .hide { display: none !important; }
-    .num { font-variant-numeric: tabular-nums; }
-    .muted { color: var(--sub); font-size: 12.5px; }
+    :root { --bg:#fff; --surf:#f8fafc; --pill:#f1f3f5; --ink:#111827; --sub:#6b7280; --line:#e5e7eb; --ind:#4f46e5; --ind-s:#eef2ff; --av:#b8bcc4; --grn:#16a34a; --amb:#d97706; --red:#dc2626; --red-s:#fef2f2; --red-l:#fecaca; --red-i:#991b1b; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.45 "Segoe UI",system-ui,sans-serif; }
+    .hide { display:none!important; } .num { font-variant-numeric:tabular-nums; } .muted { color:var(--sub); font-size:12.5px; }
+    a { color:var(--ind); text-decoration:none; } a:hover { text-decoration:underline; }
+    button, input, select { font:inherit; color:var(--ink); }
+    button { border:1px solid var(--line); background:#fff; border-radius:8px; padding:7px 12px; cursor:pointer; font-size:13px; font-weight:500; }
+    button:hover { background:var(--surf); } button:disabled { opacity:.45; cursor:default; }
+    button.primary { background:var(--ind); border-color:var(--ind); color:#fff; } button.primary:hover { background:#4338ca; }
+    button.danger { background:var(--red); border-color:var(--red); color:#fff; } button.danger:hover { background:#b91c1c; }
+    button.chip { border-radius:999px; padding:5px 12px; font-size:12px; color:var(--sub); }
+    button.chip.active { background:var(--ind-s); border-color:#c7d2fe; color:var(--ind); }
+    button.mini { padding:3px 8px; font-size:11.5px; border-radius:6px; }
+    input, select { border:1px solid var(--line); border-radius:8px; padding:6px 10px; background:#fff; font-size:13px; outline:none; }
+    input:focus, select:focus { border-color:var(--ind); box-shadow:0 0 0 3px rgba(79,70,229,.12); }
 
-    /* Buttons & Inputs */
-    button, input, select {
-      font: inherit;
-      color: var(--ink);
-    }
-    button {
-      border: 1px solid var(--line);
-      background: #fff;
-      border-radius: 8px;
-      padding: 7px 13px;
-      cursor: pointer;
-      font-size: 13px;
-      font-weight: 500;
-      transition: background .15s, border-color .15s;
-    }
-    button:hover { background: var(--surface); }
-    button:disabled { opacity: .45; cursor: default; }
-    button.primary {
-      background: var(--indigo);
-      border-color: var(--indigo);
-      color: #fff;
-    }
-    button.primary:hover { background: #4338ca; }
-    button.danger {
-      background: var(--danger);
-      border-color: var(--danger);
-      color: #fff;
-    }
-    button.danger:hover { background: #b91c1c; }
-    button.chip {
-      border-radius: 999px;
-      padding: 5px 12px;
-      font-size: 12px;
-      background: #fff;
-      color: var(--sub);
-    }
-    button.chip.active {
-      background: var(--indigo-soft);
-      border-color: #c7d2fe;
-      color: var(--indigo);
-    }
-    input, select {
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 6px 10px;
-      background: #fff;
-      font-size: 13px;
-      outline: none;
-    }
-    input:focus, select:focus {
-      border-color: var(--indigo);
-      box-shadow: 0 0 0 3px rgba(79,70,229,.12);
-    }
+    .login-wrap { min-height:100vh; display:grid; place-items:center; background:#f9fafb; padding:20px; }
+    .login-card { width:100%; max-width:360px; background:#fff; border:1px solid var(--line); border-radius:14px; padding:26px; box-shadow:0 4px 20px rgba(0,0,0,.04); }
+    .login-card h2 { margin:0 0 4px; font-size:20px; } .login-card form { display:flex; flex-direction:column; gap:11px; margin-top:16px; }
 
-    /* Login */
-    .login-wrap {
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      background: #f9fafb;
-      padding: 20px;
-    }
-    .login-card {
-      width: 100%;
-      max-width: 360px;
-      background: #fff;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 28px 26px;
-      box-shadow: 0 4px 20px rgba(0,0,0,.04);
-    }
-    .login-card h2 { margin: 0 0 4px; font-size: 20px; }
-    .login-card form { display: flex; flex-direction: column; gap: 11px; margin-top: 18px; }
-    .login-card input { padding: 9px 11px; }
+    .topbar { position:sticky; top:0; z-index:20; background:rgba(255,255,255,.96); backdrop-filter:blur(8px); border-bottom:1px solid var(--line); padding:12px 26px; display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+    .brand { font-weight:700; font-size:16px; } .topbar-r { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .mode-sw { display:inline-flex; align-items:center; gap:7px; padding:5px 11px; border:1px solid var(--line); border-radius:999px; font-size:12.5px; font-weight:600; cursor:pointer; user-select:none; background:#fff; }
+    .mode-sw input { display:none; }
+    .sw-track { width:32px; height:18px; border-radius:999px; background:#d1d5db; position:relative; transition:background .15s; }
+    .sw-track::after { content:''; position:absolute; top:2px; left:2px; width:14px; height:14px; border-radius:50%; background:#fff; transition:transform .15s; }
+    .mode-sw input:checked + .sw-track { background:var(--ind); } .mode-sw input:checked + .sw-track::after { transform:translateX(14px); }
+    .mgr-prof { display:flex; align-items:center; gap:10px; text-align:right; padding-left:10px; border-left:1px solid var(--line); }
+    .mgr-name { font-weight:600; font-size:13.5px; line-height:1.2; } .mgr-role { font-size:11.5px; color:var(--sub); }
+    .mgr-av { width:36px; height:36px; border-radius:50%; background:var(--ind); color:#fff; display:grid; place-items:center; font-weight:700; }
 
-    /* Top bar (matches minimal corner profile layout) */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(255,255,255,.95);
-      backdrop-filter: blur(8px);
-      border-bottom: 1px solid var(--line);
-      padding: 12px 28px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 16px;
-      letter-spacing: -.01em;
-    }
-    .topbar-right {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .mgr-profile {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      text-align: right;
-      padding-left: 10px;
-      border-left: 1px solid var(--line);
-    }
-    .mgr-name { font-weight: 600; font-size: 13.5px; line-height: 1.2; }
-    .mgr-role { font-size: 11.5px; color: var(--sub); line-height: 1.2; }
-    .mgr-avatar {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      background: var(--indigo);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      font-weight: 700;
-      font-size: 15px;
-      flex-shrink: 0;
-    }
+    .container { max-width:1280px; margin:0 auto; padding:20px 26px 48px; }
+    .warn-banner { background:var(--red-s); border:1px solid var(--red-l); color:var(--red-i); border-radius:10px; padding:10px 14px; margin-bottom:14px; font-size:13px; }
+    .warn-head { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; font-weight:700; }
+    .warn-list { margin:6px 0 0; padding-left:18px; font-size:12.5px; }
+    .notice { font-size:12.5px; color:#92400e; background:#fef3c7; border:1px solid #fde68a; border-radius:8px; padding:8px 12px; margin-bottom:14px; }
 
-    /* Main Container */
-    .container {
-      max-width: 1220px;
-      margin: 0 auto;
-      padding: 20px 28px 48px;
-    }
+    .filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+    #fDateFrom,#fDateTo { width:138px; } #fMinHours { width:128px; } #fMinTasks { width:96px; } #fSearch { width:200px; }
+    .chips-row { display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; align-items:center; margin-bottom:16px; padding-bottom:14px; border-bottom:1px solid var(--line); }
+    .grp { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .cmp-bar { display:flex; flex-wrap:wrap; gap:10px; justify-content:space-between; align-items:center; background:var(--ind-s); border:1px solid #c7d2fe; border-radius:12px; padding:10px 14px; margin-bottom:14px; font-size:13px; }
+    .chk-in { display:inline-flex; align-items:center; gap:5px; font-size:12.5px; cursor:pointer; user-select:none; }
+    .chk-in input { accent-color:var(--ind); }
 
-    /* Minimal Filter Toolbar */
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-    .filters input[type="date"] { width: 136px; }
-    .filters input[type="number"] { width: 104px; }
-    .filters input[type="search"] { width: 195px; }
-    .filters select { max-width: 210px; }
-    .filter-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 16px;
-      padding-bottom: 14px;
-      border-bottom: 1px solid var(--line);
-    }
-    .chip-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .notice {
-      font-size: 12.5px;
-      color: #92400e;
-      background: #fef3c7;
-      border: 1px solid #fde68a;
-      border-radius: 8px;
-      padding: 8px 12px;
-      margin-bottom: 14px;
-    }
+    .workspace { display:grid; grid-template-columns:minmax(0,1fr) 400px; gap:26px; align-items:start; }
+    @media(max-width:960px){ .workspace{grid-template-columns:1fr;} .detail{position:static!important;} }
+    .emp-list { display:flex; flex-direction:column; gap:4px; }
+    .emp-row { display:flex; align-items:center; gap:12px; padding:10px 16px; border-radius:999px; cursor:pointer; user-select:none; }
+    .emp-row:hover { background:#f6f7f9; } .emp-row.active { background:var(--pill); }
+    .emp-chk { width:15px; height:15px; accent-color:var(--ind); flex-shrink:0; }
+    .dot { width:6px; height:6px; border-radius:50%; background:#d1d5db; flex-shrink:0; }
+    .dot.act { background:var(--amb); } .dot.ok { background:var(--grn); } .dot.bad { background:var(--red); }
+    .av { width:38px; height:38px; border-radius:50%; background:var(--av); color:#fff; display:grid; place-items:center; font-weight:500; font-size:16px; flex-shrink:0; }
+    .emp-txt { min-width:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .emp-nm { font-weight:700; margin-right:8px; } .emp-sub { font-size:13px; color:var(--sub); }
+    .tag { font-size:11px; color:var(--sub); background:var(--surf); border:1px solid var(--line); border-radius:999px; padding:2px 8px; white-space:nowrap; }
+    .tag.bad { color:var(--red-i); background:var(--red-s); border-color:var(--red-l); font-weight:600; }
+    .empty { padding:30px 14px; text-align:center; color:var(--sub); font-size:13px; }
 
-    /* Compare bar (only shown when people are checked) */
-    .compare-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--indigo-soft);
-      border: 1px solid #c7d2fe;
-      border-radius: 12px;
-      padding: 10px 16px;
-      margin-bottom: 14px;
-      font-size: 13px;
-    }
-    .check-inline {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 12.5px;
-      cursor: pointer;
-      user-select: none;
-    }
-    .check-inline input { accent-color: var(--indigo); cursor: pointer; }
+    .detail { position:sticky; top:76px; border:1px solid var(--line); border-radius:14px; padding:20px; background:#fff; }
+    .det-hd { display:flex; align-items:center; gap:13px; padding-bottom:14px; border-bottom:1px solid var(--line); }
+    .det-hd .av { width:46px; height:46px; font-size:19px; background:var(--ind); }
+    .det-nm { font-size:17px; font-weight:700; } .det-sub { font-size:12.5px; color:var(--sub); }
+    .det-warn { margin-top:11px; background:var(--red-s); border:1px solid var(--red-l); color:var(--red-i); border-radius:8px; padding:8px 10px; font-size:12px; }
+    .s-row { display:flex; justify-content:space-between; align-items:baseline; gap:10px; padding:9px 0; border-bottom:1px solid #f3f4f6; }
+    .s-row:last-child { border-bottom:0; } .s-lbl { font-size:12.5px; color:var(--sub); }
+    .s-val { font-size:14.5px; font-weight:700; text-align:right; word-break:break-word; } .s-val.big { font-size:18px; color:var(--ind); }
+    .g-ctrl { margin-top:14px; padding-top:14px; border-top:1px solid var(--line); }
+    .g-opts { display:flex; flex-wrap:wrap; gap:10px; margin:8px 0 12px; }
+    .g-btns { display:flex; gap:8px; flex-wrap:wrap; }
+    .c-box { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+    .c-hd { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+    .c-wrap { position:relative; height:225px; width:100%; }
 
-    /* Two-column Workspace */
-    .workspace {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 390px;
-      gap: 28px;
-      align-items: start;
-    }
-    @media (max-width: 920px) {
-      .workspace { grid-template-columns: 1fr; }
-      .detail-card { position: static !important; }
-    }
+    .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:15px 17px; margin-bottom:14px; }
+    .card h3 { margin:0; font-size:14px; }
+    .adv-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:9px; align-items:end; }
+    .fld label { display:block; font-size:11px; color:var(--sub); font-weight:600; text-transform:uppercase; margin-bottom:3px; }
+    .fld input, .fld select { width:100%; }
+    .adv-bar { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; margin-top:11px; padding-top:11px; border-top:1px solid #f1f5f9; }
+    .live-pill { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border:1px solid var(--line); border-radius:999px; font-size:12px; cursor:pointer; }
+    .live-dot { width:8px; height:8px; border-radius:50%; background:var(--grn); } .live-dot.off { background:#9ca3af; }
+    .adv-ban { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; background:#fef3c7; border:1px solid #fcd34d; color:#92400e; padding:8px 13px; border-radius:10px; margin-bottom:14px; font-size:13px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; margin-bottom:14px; }
+    .kpi { background:#fff; border:1px solid var(--line); border-radius:10px; padding:11px 13px; }
+    .k-lbl { font-size:11px; color:var(--sub); text-transform:uppercase; font-weight:600; }
+    .k-val { font-size:20px; font-weight:700; color:var(--ind); margin-top:2px; font-variant-numeric:tabular-nums; }
+    .k-val.bad { color:var(--red); } .k-sub { font-size:11px; color:var(--sub); margin-top:2px; }
+    .g2 { display:grid; grid-template-columns:repeat(auto-fit,minmax(350px,1fr)); gap:14px; margin-bottom:14px; }
+    .g3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; margin-bottom:14px; }
+    .c-scroll { max-height:320px; overflow-y:auto; padding-right:4px; }
+    .c-in { position:relative; width:100%; height:225px; }
 
-    /* Minimal Employee List (matches screenshot aesthetic) */
-    .emp-list {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .emp-row {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 10px 16px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: background .15s;
-      user-select: none;
-    }
-    .emp-row:hover { background: #f6f7f9; }
-    .emp-row.active { background: var(--pill); }
-    .emp-check {
-      width: 15px;
-      height: 15px;
-      accent-color: var(--indigo);
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-    .dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: #d1d5db;
-      flex-shrink: 0;
-    }
-    .dot.active { background: var(--amber); }
-    .dot.target { background: var(--green); }
-    .avatar {
-      width: 38px;
-      height: 38px;
-      border-radius: 50%;
-      background: var(--avatar);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      font-weight: 500;
-      font-size: 16px;
-      flex-shrink: 0;
-      text-transform: uppercase;
-    }
-    .emp-text {
-      min-width: 0;
-      flex: 1;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .emp-name {
-      font-weight: 700;
-      font-size: 14px;
-      color: var(--ink);
-      margin-right: 8px;
-    }
-    .emp-meta {
-      font-size: 13px;
-      color: var(--sub);
-    }
-    .emp-tag {
-      font-size: 11px;
-      color: var(--sub);
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 999px;
-      padding: 2px 8px;
-      white-space: nowrap;
-      flex-shrink: 0;
-    }
-    .empty-state {
-      padding: 36px 16px;
-      text-align: center;
-      color: var(--sub);
-      font-size: 13.5px;
-    }
+    .t-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:8px; }
+    table { width:100%; border-collapse:collapse; font-size:12.5px; background:#fff; }
+    th, td { border-bottom:1px solid #f1f5f9; padding:7px 9px; text-align:left; vertical-align:top; }
+    th { background:var(--surf); font-weight:600; color:#374151; white-space:nowrap; position:sticky; top:0; z-index:1; }
+    th.sort { cursor:pointer; user-select:none; } tbody tr:hover { background:var(--surf); }
+    tr.clk { cursor:pointer; } tr.sel, tr.sel:hover { background:#fef3c7; }
+    tr.bad-row { background:#fff5f5; } tr.bad-row:hover { background:#fee2e2; }
+    tfoot td { font-weight:700; background:var(--surf); border-top:1px solid var(--line); }
+    .t-scroll { max-height:290px; overflow:auto; } td.notes { max-width:210px; word-break:break-word; }
+    .pager { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; margin-top:10px; }
 
-    /* Right Detail Card */
-    .detail-card {
-      position: sticky;
-      top: 78px;
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 22px;
-      background: #fff;
-    }
-    .detail-head {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding-bottom: 16px;
-      border-bottom: 1px solid var(--line);
-    }
-    .detail-head .avatar { width: 46px; height: 46px; font-size: 19px; background: var(--indigo); }
-    .detail-name { font-size: 17px; font-weight: 700; line-height: 1.25; }
-    .detail-sub { font-size: 12.5px; color: var(--sub); margin-top: 2px; }
-    .stat-rows {
-      margin-top: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .stat-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-      gap: 12px;
-      padding: 8px 0;
-      border-bottom: 1px solid #f3f4f6;
-    }
-    .stat-row:last-child { border-bottom: 0; }
-    .stat-label { font-size: 12.5px; color: var(--sub); }
-    .stat-val { font-size: 15px; font-weight: 700; text-align: right; word-break: break-word; }
-    .stat-val.big { font-size: 18px; color: var(--indigo); }
+    .h-stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:8px; margin-bottom:12px; }
+    .h-stat { background:var(--surf); border:1px solid var(--line); border-radius:8px; padding:8px 11px; }
+    .h-lbl { font-size:11px; color:var(--sub); text-transform:uppercase; font-weight:600; }
+    .h-val { font-size:16px; font-weight:700; color:var(--ind); font-variant-numeric:tabular-nums; }
 
-    .graph-controls {
-      margin-top: 16px;
-      padding-top: 14px;
-      border-top: 1px solid var(--line);
-    }
-    .graph-opts {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin: 8px 0 12px;
-    }
-    .graph-action-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-    .graph-action-row select { flex: 1; }
-    .chart-box {
-      margin-top: 16px;
-      padding-top: 14px;
-      border-top: 1px solid var(--line);
-    }
-    .chart-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
-    }
-    .chart-canvas-wrap {
-      position: relative;
-      height: 230px;
-      width: 100%;
-    }
-
-    /* Modals */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      background: rgba(17,24,39,.38);
-      display: grid;
-      place-items: center;
-      padding: 18px;
-    }
-    .modal {
-      width: 100%;
-      max-width: 660px;
-      max-height: 88vh;
-      overflow-y: auto;
-      background: #fff;
-      border-radius: 14px;
-      border: 1px solid var(--line);
-      padding: 22px 24px;
-      box-shadow: 0 20px 50px rgba(0,0,0,.14);
-    }
-    .modal.small { max-width: 390px; }
-    .modal.wide { max-width: 820px; }
-    .modal-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-    }
-    .modal-head h3 { margin: 0; font-size: 17px; }
-    .tabs {
-      display: flex;
-      gap: 6px;
-      border-bottom: 1px solid var(--line);
-      margin-bottom: 14px;
-    }
-    .tab-btn {
-      border: 0;
-      border-bottom: 2px solid transparent;
-      border-radius: 0;
-      padding: 8px 14px;
-      color: var(--sub);
-      background: none;
-    }
-    .tab-btn:hover { background: none; color: var(--ink); }
-    .tab-btn.active {
-      color: var(--indigo);
-      border-bottom-color: var(--indigo);
-    }
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-    @media (max-width: 560px) { .form-grid { grid-template-columns: 1fr; } }
-    .form-grid label { display: block; font-size: 11.5px; color: var(--sub); margin-bottom: 3px; }
-    .form-grid input, .form-grid select { width: 100%; }
-    .manage-list {
-      margin-top: 14px;
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      overflow: hidden;
-    }
-    .manage-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px 12px;
-      border-bottom: 1px solid #f3f4f6;
-      font-size: 13px;
-    }
-    .manage-row:last-child { border-bottom: 0; }
-    .manage-actions { display: flex; gap: 6px; flex-shrink: 0; }
-    .manage-actions button { padding: 4px 10px; font-size: 12px; }
-    .err-txt { color: var(--danger); font-size: 12.5px; margin-top: 6px; }
+    .modal-bg { position:fixed; inset:0; z-index:60; background:rgba(17,24,39,.4); display:grid; place-items:center; padding:16px; }
+    .modal { width:100%; max-width:660px; max-height:90vh; overflow-y:auto; background:#fff; border-radius:14px; border:1px solid var(--line); padding:20px 22px; box-shadow:0 20px 50px rgba(0,0,0,.15); }
+    .modal.sm { max-width:390px; } .modal.wide { max-width:920px; }
+    .m-hd { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; margin-bottom:12px; }
+    .m-hd h3 { margin:0; font-size:17px; }
+    .tabs { display:flex; gap:6px; border-bottom:1px solid var(--line); margin-bottom:12px; }
+    .tab { border:0; border-bottom:2px solid transparent; border-radius:0; padding:8px 12px; color:var(--sub); background:none; }
+    .tab.active { color:var(--ind); border-bottom-color:var(--ind); }
+    .f-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-bottom:10px; }
+    .f-grid label { display:block; font-size:11.5px; color:var(--sub); margin-bottom:3px; }
+    .f-grid input, .f-grid select { width:100%; }
+    .m-list { margin-top:12px; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+    .m-row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 11px; border-bottom:1px solid #f3f4f6; font-size:13px; }
+    .m-row:last-child { border-bottom:0; } .err { color:var(--red); font-size:12.5px; margin-top:6px; }
   </style>
 </head>
 <body>
-
-  <!-- Login Screen -->
   <div id="loginBox" class="login-wrap">
     <div class="login-card">
       <h2>Task Monitor</h2>
-      <div class="muted">Sign in with your manager account to view billable metrics and manage employees.</div>
+      <div class="muted">Sign in with your manager account.</div>
       <form id="loginForm">
         <input id="email" type="email" placeholder="Manager email" required autocomplete="username">
         <input id="pass" type="password" placeholder="Password" required autocomplete="current-password">
         <button id="loginBtn" type="submit" class="primary">Sign In</button>
-        <div id="loginErr" class="err-txt"></div>
+        <div id="loginErr" class="err"></div>
       </form>
     </div>
   </div>
 
-  <!-- App Shell -->
   <div id="app" class="hide">
     <header class="topbar">
       <div class="brand">Task Monitor</div>
-      <div class="topbar-right">
+      <div class="topbar-r">
+        <label class="mode-sw" title="Switch between clean Normal Mode and full v1 Analytics & CSV Export mode">
+          <input id="advToggle" type="checkbox"><span class="sw-track"></span><span>Advanced Mode</span>
+        </label>
         <button id="manageBtn" type="button">Manage Team</button>
         <button id="logoutBtn" type="button">Logout</button>
-        <div class="mgr-profile">
-          <div>
-            <div id="mgrName" class="mgr-name">Manager</div>
-            <div id="mgrRole" class="mgr-role">Manager</div>
-          </div>
-          <div id="mgrAvatar" class="mgr-avatar">M</div>
+        <div class="mgr-prof">
+          <div><div id="mgrName" class="mgr-name">Manager</div><div id="mgrRole" class="mgr-role"></div></div>
+          <div id="mgrAvatar" class="mgr-av">M</div>
         </div>
       </div>
     </header>
 
     <main class="container">
+      <div id="conflictBanner" class="warn-banner hide"></div>
       <div id="statusNotice" class="notice hide"></div>
 
-      <!-- Compact Filters -->
-      <div class="filters">
-        <input id="fDateFrom" type="date" title="From date">
-        <span class="muted">to</span>
-        <input id="fDateTo" type="date" title="To date">
-        <select id="fProject" title="Filter by project">
-          <option value="">All projects</option>
-        </select>
-        <input id="fSearch" type="search" placeholder="Search name or username…">
-        <input id="fMinHours" type="number" min="0" step="0.5" placeholder="Billable > hrs" title="Show users with more than X billable hours">
-        <input id="fMinTasks" type="number" min="0" step="1" placeholder="Tasks >" title="Show users with more than X tasks completed">
-        <button id="refreshBtn" type="button">Refresh</button>
-      </div>
-
-      <div class="filter-chips">
-        <div class="chip-group">
-          <button type="button" class="chip active" data-range="today">Today</button>
-          <button type="button" class="chip" data-range="yesterday">Yesterday</button>
-          <button type="button" class="chip" data-range="7d">7 days</button>
-          <button type="button" class="chip" data-range="30d">30 days</button>
-          <span class="muted" style="margin:0 6px;">|</span>
-          <button type="button" class="chip" data-quick="all">All users</button>
-          <button type="button" class="chip" data-quick="6h">&gt; 6 hrs billable</button>
-          <button type="button" class="chip" data-quick="150t">&gt; 150 tasks</button>
-          <button type="button" class="chip" data-quick="both">&gt; 6 hrs &amp; &gt; 150 tasks</button>
+      <!-- NORMAL MODE -->
+      <div id="normalView">
+        <div class="filters">
+          <input id="fDateFrom" type="date"><span class="muted">to</span><input id="fDateTo" type="date">
+          <select id="fProject"><option value="">All projects</option></select>
+          <input id="fSearch" type="search" placeholder="Search name or username…">
+          <input id="fMinHours" type="number" min="0" step="0.5" placeholder="Billable > hrs">
+          <input id="fMinTasks" type="number" min="0" step="1" placeholder="Tasks >">
+          <button id="refreshBtn" type="button">Refresh</button>
         </div>
-        <div id="listCount" class="muted"></div>
-      </div>
-
-      <!-- Selection Compare Bar (hidden until employees are checked) -->
-      <div id="compareBar" class="compare-bar hide">
-        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;">
-          <b id="selectedCount">0 selected</b>
-          <label class="check-inline"><input type="checkbox" id="cmpBillable" checked> Billable Hours</label>
-          <label class="check-inline"><input type="checkbox" id="cmpTasks" checked> Tasks Completed</label>
-          <label class="check-inline"><input type="checkbox" id="cmpExt"> Extension Tasks</label>
-        </div>
-        <div style="display:flex;gap:8px;align-items:center;">
-          <button id="generateCompareBtn" type="button" class="primary">Generate Graph</button>
-          <button id="clearSelBtn" type="button">Clear</button>
-        </div>
-      </div>
-
-      <!-- Two-Column Workspace -->
-      <div class="workspace">
-        <section>
-          <div id="empList" class="emp-list"></div>
-        </section>
-
-        <!-- Minimal Person Detail Panel -->
-        <aside id="detailCard" class="detail-card">
-          <div id="detailEmpty" class="empty-state" style="padding:36px 8px;">
-            Click any employee name to view the username they used, billable hours, task count, and generate a graph.
+        <div class="chips-row">
+          <div class="grp">
+            <button type="button" class="chip active" data-range="today">Today</button>
+            <button type="button" class="chip" data-range="yesterday">Yesterday</button>
+            <button type="button" class="chip" data-range="7d">7 days</button>
+            <button type="button" class="chip" data-range="30d">30 days</button>
+            <span class="muted">|</span>
+            <button type="button" class="chip active" data-quick="all">All users</button>
+            <button type="button" class="chip" data-quick="6h">&gt; 6 hrs billable</button>
+            <button type="button" class="chip" data-quick="150t">&gt; 150 tasks</button>
+            <button type="button" class="chip" data-quick="both">&gt; 6 hrs &amp; &gt; 150 tasks</button>
           </div>
+          <div id="listCount" class="muted"></div>
+        </div>
 
-          <div id="detailBody" class="hide">
-            <div class="detail-head">
-              <div id="dAvatar" class="avatar">A</div>
-              <div style="min-width:0;flex:1;">
-                <div id="dName" class="detail-name"></div>
-                <div id="dSub" class="detail-sub"></div>
+        <div id="compareBar" class="cmp-bar hide">
+          <div class="grp">
+            <b id="selectedCount">0 selected</b>
+            <label class="chk-in"><input type="checkbox" id="cmpBillable" checked> Billable Hours</label>
+            <label class="chk-in"><input type="checkbox" id="cmpTasks" checked> Tasks Completed</label>
+            <label class="chk-in"><input type="checkbox" id="cmpExt"> Extension Tasks</label>
+          </div>
+          <div class="grp">
+            <button id="cmpHistBtn" type="button">History (7 days)</button>
+            <button id="cmpGraphBtn" type="button" class="primary">Generate Graph</button>
+            <button id="clearSelBtn" type="button">Clear</button>
+          </div>
+        </div>
+
+        <div class="workspace">
+          <section><div id="empList" class="emp-list"></div></section>
+          <aside class="detail">
+            <div id="detailEmpty" class="empty">Click any employee name to see username used, billable hours, task count, 7-day history, and graph.</div>
+            <div id="detailBody" class="hide">
+              <div class="det-hd">
+                <div id="dAvatar" class="av">A</div>
+                <div style="min-width:0;flex:1"><div id="dName" class="det-nm"></div><div id="dSub" class="det-sub"></div></div>
+                <button id="dAddBtn" type="button" class="mini hide">Add to Team</button>
               </div>
-              <button id="dAddRosterBtn" type="button" class="hide" style="padding:5px 10px;font-size:12px;">Add to Team</button>
+              <div id="dConflict" class="det-warn hide"></div>
+              <div class="s-row"><span class="s-lbl">Username used</span><span id="dUsername" class="s-val num"></span></div>
+              <div class="s-row"><span class="s-lbl">Project</span><span id="dProject" class="s-val" style="font-weight:500"></span></div>
+              <div class="s-row"><span class="s-lbl">Billable hours</span><span id="dBillable" class="s-val big num"></span></div>
+              <div class="s-row"><span class="s-lbl">Task count</span><span id="dTasks" class="s-val big num"></span></div>
+              <div id="dNote" class="muted" style="margin-top:6px"></div>
+
+              <div class="g-ctrl">
+                <div style="font-size:11.5px;font-weight:600;color:var(--sub);text-transform:uppercase">Select data for graph / history</div>
+                <div class="g-opts">
+                  <label class="chk-in"><input type="checkbox" id="pOptBill" checked> Billable Hours</label>
+                  <label class="chk-in"><input type="checkbox" id="pOptTask" checked> Tasks Completed</label>
+                  <label class="chk-in"><input type="checkbox" id="pOptExt"> Extension Tasks</label>
+                </div>
+                <div class="g-btns">
+                  <button id="pHistBtn" type="button">History (7 days)</button>
+                  <button id="pGraphBtn" type="button" class="primary">Graph</button>
+                </div>
+                <div id="pGraphErr" class="err"></div>
+              </div>
+
+              <div id="pChartBox" class="c-box hide">
+                <div class="c-hd"><b id="pChartTitle" style="font-size:13px"></b><button id="pChartHide" type="button" class="mini">Hide</button></div>
+                <div class="c-wrap"><canvas id="pChart"></canvas></div>
+              </div>
             </div>
+          </aside>
+        </div>
+      </div>
 
-            <div class="stat-rows">
-              <div class="stat-row">
-                <span class="stat-label">Username used</span>
-                <span id="dUsername" class="stat-val num"></span>
-              </div>
-              <div class="stat-row">
-                <span class="stat-label">Project</span>
-                <span id="dProject" class="stat-val" style="font-weight:500;font-size:13.5px;"></span>
-              </div>
-              <div class="stat-row">
-                <span class="stat-label">Billable hours</span>
-                <span id="dBillable" class="stat-val big num"></span>
-              </div>
-              <div class="stat-row">
-                <span class="stat-label">Task count</span>
-                <span id="dTasks" class="stat-val big num"></span>
-              </div>
+      <!-- ADVANCED MODE -->
+      <div id="advView" class="hide">
+        <div class="card">
+          <div class="adv-grid">
+            <div class="fld"><label for="aDateFrom">From Date</label><input id="aDateFrom" type="date"></div>
+            <div class="fld"><label for="aDateTo">To Date</label><input id="aDateTo" type="date"></div>
+            <div class="fld"><label for="aTimeFrom">Start Time ≥</label><input id="aTimeFrom" type="time"></div>
+            <div class="fld"><label for="aTimeTo">Start Time ≤</label><input id="aTimeTo" type="time"></div>
+            <div class="fld"><label for="aName">User (Name)</label><select id="aName"><option value="">All names</option></select></div>
+            <div class="fld"><label for="aUser">Username</label><select id="aUser"><option value="">All usernames</option></select></div>
+            <div class="fld"><label for="aProject">Project</label><select id="aProject"><option value="">All projects</option></select></div>
+            <div class="fld"><label for="aSearch">Search</label><input id="aSearch" placeholder="Name, ID, notes, link…"></div>
+          </div>
+          <div class="adv-bar">
+            <div class="grp">
+              <button type="button" class="chip active" data-range="today">Today</button>
+              <button type="button" class="chip" data-range="yesterday">Yesterday</button>
+              <button type="button" class="chip" data-range="7d">7 days</button>
+              <button type="button" class="chip" data-range="30d">30 days</button>
+              <button type="button" class="chip" data-range="month">This month</button>
+              <label class="chk-in" style="margin-left:6px"><input type="checkbox" id="aOnlyConf"> Warnings only</label>
             </div>
-            <div id="dNote" class="muted" style="margin-top:6px;"></div>
-
-            <!-- On-demand Graph Controls -->
-            <div class="graph-controls">
-              <div style="font-size:12px;font-weight:600;color:var(--sub);text-transform:uppercase;letter-spacing:.03em;">
-                Select data for graph
-              </div>
-              <div class="graph-opts">
-                <label class="check-inline"><input type="checkbox" id="pOptBillable" checked> Billable Hours</label>
-                <label class="check-inline"><input type="checkbox" id="pOptTasks" checked> Tasks Completed</label>
-                <label class="check-inline"><input type="checkbox" id="pOptExt"> Extension Tasks</label>
-              </div>
-              <div class="graph-action-row">
-                <select id="pGraphRange">
-                  <option value="selected">Selected dates</option>
-                  <option value="7d">Last 7 days</option>
-                  <option value="30d">Last 30 days</option>
-                </select>
-                <button id="personGraphBtn" type="button" class="primary">Graph</button>
-              </div>
-              <div id="pGraphErr" class="err-txt"></div>
-            </div>
-
-            <!-- Graph renders ONLY after pressing Graph -->
-            <div id="personChartBox" class="chart-box hide">
-              <div class="chart-head">
-                <b id="personChartTitle" style="font-size:13px;">Activity</b>
-                <button id="hidePersonGraphBtn" type="button" style="padding:3px 9px;font-size:12px;">Hide</button>
-              </div>
-              <div class="chart-canvas-wrap">
-                <canvas id="personChart"></canvas>
-              </div>
+            <div class="grp">
+              <span id="aUpdated" class="muted"></span>
+              <label class="live-pill"><input id="liveToggle" type="checkbox" checked style="display:none"><span id="liveDot" class="live-dot"></span><span id="liveLbl">Live</span></label>
+              <button id="aRefreshBtn" type="button">Refresh</button>
+              <button id="aResetBtn" type="button">Reset</button>
             </div>
           </div>
-        </aside>
+          <div class="adv-bar" style="margin-top:9px;padding-top:9px">
+            <div class="grp">
+              <span class="muted" style="font-weight:600">Export CSV:</span>
+              <button id="expTasksBtn" type="button" class="primary">Filtered Tasks</button>
+              <button id="expByNameBtn" type="button">By User (Name)</button>
+              <button id="expByUserBtn" type="button">By Username</button>
+              <button id="expByDateBtn" type="button">By Date</button>
+              <button id="expNameDateBtn" type="button">User × Date</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="aBanner" class="adv-ban hide">
+          <div id="aBannerTxt"></div>
+          <button id="aClearNameBtn" type="button" class="mini">Clear filters</button>
+        </div>
+
+        <div class="kpis">
+          <div class="kpi"><div class="k-lbl">Ext. Tasks</div><div id="kTasks" class="k-val">0</div><div id="kTasksSub" class="k-sub"></div></div>
+          <div class="kpi"><div class="k-lbl">Active Names</div><div id="kNames" class="k-val">0</div></div>
+          <div class="kpi"><div class="k-lbl">Total Ext. Time</div><div id="kTime" class="k-val">00:00:00</div></div>
+          <div class="kpi"><div class="k-lbl">Avg Time / Task</div><div id="kAvg" class="k-val">00:00:00</div><div id="kPage" class="k-sub"></div></div>
+          <div class="kpi"><div class="k-lbl">Starshot Billable</div><div id="kBill" class="k-val">00:00:00</div><div id="kBillSub" class="k-sub"></div></div>
+          <div class="kpi"><div class="k-lbl">Warnings</div><div id="kConf" class="k-val">0</div></div>
+        </div>
+
+        <div class="g2">
+          <div class="card" style="margin:0"><div class="c-hd"><h3>Tasks per User</h3><span class="muted">Click bar to filter</span></div><div class="c-scroll"><div id="cTasksWrap" class="c-in"><canvas id="cTasks"></canvas></div></div></div>
+          <div class="card" style="margin:0"><div class="c-hd"><h3>Total Time per User (min)</h3><span class="muted">Click bar to filter</span></div><div class="c-scroll"><div id="cTimeWrap" class="c-in"><canvas id="cTime"></canvas></div></div></div>
+        </div>
+        <div class="g3">
+          <div class="card" style="margin:0"><div class="c-hd"><h3>Avg Time / Task (min)</h3></div><div class="c-scroll" style="max-height:225px"><div id="cAvgWrap" class="c-in"><canvas id="cAvg"></canvas></div></div></div>
+          <div class="card" style="margin:0"><div class="c-hd"><h3>Tasks by Hour</h3><span class="muted">00–23</span></div><div class="c-wrap"><canvas id="cHour"></canvas></div></div>
+          <div class="card" style="margin:0"><div class="c-hd"><h3>Daily Trend</h3></div><div class="c-wrap"><canvas id="cDay"></canvas></div></div>
+        </div>
+        <div class="g2">
+          <div class="card" style="margin:0"><div class="c-hd"><h3>Tasks by Project</h3></div><div class="c-scroll" style="max-height:245px"><div id="cProjWrap" class="c-in"><canvas id="cProj"></canvas></div></div></div>
+          <div class="card" style="margin:0"><div class="c-hd"><h3>Summary by Date</h3><span class="muted">Click row to filter</span></div>
+            <div class="t-wrap t-scroll" style="max-height:245px"><table><thead><tr><th>Date</th><th>Names</th><th>Ext Tasks</th><th>Ext Time</th><th>Billable</th><th>Starshot</th><th>CSV</th></tr></thead><tbody id="aDateBody"></tbody></table></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="c-hd"><h3>Summary by User (Name)</h3><span class="muted">Click header to sort · click row to filter</span></div>
+          <div class="t-wrap t-scroll"><table>
+            <thead id="aNameHead"><tr>
+              <th class="sort" data-sort="name">Name</th><th>Usernames Used</th><th class="sort" data-sort="count">Ext Tasks ▼</th>
+              <th class="sort" data-sort="totalSec">Ext Time</th><th class="sort" data-sort="avgSec">Avg/Task</th><th class="sort" data-sort="avgPage">Avg Page s</th>
+              <th class="sort" data-sort="billSec">Billable</th><th class="sort" data-sort="ssTasks">Starshot</th><th>Flag</th><th>CSV</th>
+            </tr></thead><tbody id="aNameBody"></tbody>
+          </table></div>
+        </div>
+
+        <div class="card">
+          <div class="c-hd"><h3>Summary by Username</h3><span class="muted">Click row to filter by username</span></div>
+          <div class="t-wrap t-scroll"><table>
+            <thead><tr><th>Username</th><th>Names Used</th><th>Ext Tasks</th><th>Ext Time</th><th>Billable</th><th>Starshot</th><th>Flag</th><th>CSV</th></tr></thead>
+            <tbody id="aUserBody"></tbody>
+          </table></div>
+        </div>
+
+        <div class="card">
+          <div class="c-hd"><h3>Individual Task Logs <span id="aLogCount" class="muted"></span></h3><span id="aPageInfo" class="muted"></span></div>
+          <div class="t-wrap"><table>
+            <thead><tr><th>Date</th><th>Name</th><th>Username</th><th>Project</th><th>Task</th><th>Start</th><th>End</th><th>Duration</th><th>Page Sec</th><th>Notes</th></tr></thead>
+            <tbody id="aLogBody"></tbody>
+          </table></div>
+          <div class="pager"><button id="aPrev" type="button">← Previous</button><span id="aPageLbl" class="muted"></span><button id="aNext" type="button">Next →</button></div>
+        </div>
       </div>
     </main>
   </div>
 
-  <!-- Compare Graph Modal (only visible after clicking Generate Graph) -->
-  <div id="compareModal" class="modal-backdrop hide">
+  <!-- History Modal (previous 7 days table -> click Graph to show graph) -->
+  <div id="histModal" class="modal-bg hide">
     <div class="modal wide">
-      <div class="modal-head">
-        <h3 id="compareTitle">Comparison Graph</h3>
-        <button id="closeCompareBtn" type="button">Close</button>
+      <div class="m-hd">
+        <h3 id="histTitle">History (Last 7 Days)</h3>
+        <div class="grp">
+          <button id="histGraphBtn" type="button" class="primary">Graph</button>
+          <button id="histExpBtn" type="button">Export CSV</button>
+          <button id="histClose" type="button">Close</button>
+        </div>
       </div>
-      <div style="position:relative;height:360px;width:100%;">
-        <canvas id="compareChart"></canvas>
+      <div id="histStats" class="h-stats"></div>
+      <div id="histChartBox" class="c-box hide" style="margin:0 0 12px;padding:0;border:0">
+        <div class="c-hd"><b style="font-size:13px">7-Day Graph</b><button id="histChartHide" type="button" class="mini">Hide graph</button></div>
+        <div style="position:relative;height:260px"><canvas id="histChart"></canvas></div>
       </div>
+      <div class="t-wrap" style="max-height:400px;overflow:auto"><table><thead id="histHead"></thead><tbody id="histBody"></tbody><tfoot id="histFoot"></tfoot></table></div>
+    </div>
+  </div>
+
+  <!-- Compare Graph Modal -->
+  <div id="cmpModal" class="modal-bg hide">
+    <div class="modal wide">
+      <div class="m-hd"><h3 id="cmpTitle">Comparison Graph</h3><button id="cmpClose" type="button">Close</button></div>
+      <div style="position:relative;height:350px"><canvas id="cmpChart"></canvas></div>
     </div>
   </div>
 
   <!-- Manage Team & Projects Modal -->
-  <div id="manageModal" class="modal-backdrop hide">
+  <div id="mgrModal" class="modal-bg hide">
     <div class="modal">
-      <div class="modal-head">
-        <h3>Manage Team &amp; Projects</h3>
-        <button id="closeManageBtn" type="button">Close</button>
-      </div>
-
-      <div class="tabs">
-        <button id="tabEmp" type="button" class="tab-btn active">Employees</button>
-        <button id="tabProj" type="button" class="tab-btn">Projects</button>
-      </div>
-
-      <!-- Employees Tab -->
+      <div class="m-hd"><h3>Manage Team &amp; Projects</h3><button id="mgrClose" type="button">Close</button></div>
+      <div class="tabs"><button id="tabEmp" type="button" class="tab active">Employees</button><button id="tabProj" type="button" class="tab">Projects</button></div>
       <div id="paneEmp">
+        <div class="muted" style="margin-bottom:9px">Names and Usernames feed separate extension dropdowns—users can pair any Name with any Username.</div>
         <form id="empForm">
-          <input id="empEditId" type="hidden">
-          <div class="form-grid">
-            <div>
-              <label for="empName">Name</label>
-              <input id="empName" placeholder="e.g. Prasanth A" required>
-            </div>
-            <div>
-              <label for="empUser">Username (User ID)</label>
-              <input id="empUser" placeholder="e.g. prasanth_a" required>
-            </div>
-            <div>
-              <label for="empProj">Project</label>
-              <select id="empProj"></select>
-            </div>
-            <div>
-              <label for="empRole">Role / Subtitle</label>
-              <input id="empRole" placeholder="Junior Data Analyst, Data & Analytics">
-            </div>
+          <input id="empId" type="hidden">
+          <div class="f-grid">
+            <div><label for="empName">Name</label><input id="empName" required></div>
+            <div><label for="empUser">Username</label><input id="empUser" required></div>
+            <div><label for="empProj">Project</label><select id="empProj"></select></div>
+            <div><label for="empRole">Role / Subtitle</label><input id="empRole" placeholder="Junior Data Analyst, Data & Analytics"></div>
           </div>
-          <div style="display:flex;gap:8px;align-items:center;">
-            <button id="empSaveBtn" type="submit" class="primary">Add Employee</button>
-            <button id="empCancelEditBtn" type="button" class="hide">Cancel edit</button>
-          </div>
-          <div id="empErr" class="err-txt"></div>
+          <div class="grp"><button id="empSave" type="submit" class="primary">Add Employee</button><button id="empCancel" type="button" class="hide">Cancel</button></div>
+          <div id="empErr" class="err"></div>
         </form>
-        <div id="manageEmpList" class="manage-list"></div>
+        <div id="empMgrList" class="m-list"></div>
       </div>
-
-      <!-- Projects Tab -->
       <div id="paneProj" class="hide">
-        <form id="projForm" style="display:flex;gap:8px;">
-          <input id="newProjName" placeholder="New project name" style="flex:1;" required>
-          <button type="submit" class="primary">Add Project</button>
-        </form>
-        <div id="projErr" class="err-txt"></div>
-        <div id="manageProjList" class="manage-list"></div>
+        <form id="projForm" class="grp"><input id="newProj" placeholder="New project name" style="flex:1" required><button type="submit" class="primary">Add Project</button></form>
+        <div id="projErr" class="err"></div>
+        <div id="projMgrList" class="m-list"></div>
       </div>
     </div>
   </div>
 
-  <!-- Confirm Modal (Logout & Deletes) -->
-  <div id="confirmModal" class="modal-backdrop hide">
-    <div class="modal small">
-      <div class="modal-head">
-        <h3 id="confirmTitle">Confirm</h3>
-      </div>
-      <div id="confirmText" class="muted" style="font-size:13.5px;color:var(--ink);"></div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:18px;">
-        <button id="confirmCancelBtn" type="button">Cancel</button>
-        <button id="confirmOkBtn" type="button" class="danger">Confirm</button>
-      </div>
+  <!-- Confirm Modal -->
+  <div id="cfmModal" class="modal-bg hide">
+    <div class="modal sm">
+      <div class="m-hd"><h3 id="cfmTitle">Confirm</h3></div>
+      <div id="cfmTxt"></div>
+      <div class="grp" style="justify-content:flex-end;margin-top:16px"><button id="cfmCancel" type="button">Cancel</button><button id="cfmOk" type="button" class="danger">Confirm</button></div>
     </div>
   </div>
 
@@ -714,872 +418,649 @@
   const SB_URL = 'https://hrwrqczicspfjzqkrqkq.supabase.co';
   const SB_KEY = 'sb_publishable_c1XwYPfZSUay3aRdT6tr1A_7Mo4r5WT';
   const sb = supabase.createClient(SB_URL, SB_KEY);
+  const PAGE_FETCH = 1000, MAX_FETCH = 20000, LOG_SZ = 100;
 
-  const PAGE_FETCH = 1000;
-  const MAX_FETCH = 10000;
-
-  // ---- State ----
-  let employees = [];
-  let projects = [];
-  let metricsRows = [];
-  let taskRows = [];
-  let people = [];
-  let visiblePeople = [];
-  let activeKey = null;
-  let checkedKeys = new Set();
-  let personChartInst = null;
-  let compareChartInst = null;
-  let confirmAction = null;
-  let bound = false;
+  let employees = [], projects = [], metricsRows = [], taskRows = [];
+  let people = [], visPeople = [], conflicts = { uMap: new Map(), nMap: new Map(), items: [] };
+  let activeKey = null, checked = new Set(), advMode = false, showAllConf = false;
+  let aFiltTasks = [], aCompTasks = [], aNameStats = [], aUserStats = [], aDateStats = [];
+  let aPage = 1, aSort = 'count', aDir = -1, histState = null, cfmFn = null;
+  let pChartInst = null, cmpChartInst = null, histChartInst = null, advCharts = {};
+  let rtSub = null, rtTimer = null, sTimer = null, bound = false;
 
   const $ = id => document.getElementById(id);
-  const escHtml = s => String(s ?? '').replace(/[&<>"']/g, ch => ({
-    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-  }[ch]));
-  const pad2 = n => String(n).padStart(2, '0');
-  const localYmd = d => d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const p2 = n => String(n).padStart(2, '0');
+  const ymd = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-  const normKey = u => String(u || '').trim().toLowerCase();
+  const nk = s => String(s || '').trim().toLowerCase();
+  const safeF = s => String(s || 'all').replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '') || 'all';
+  const rowKey = r => nk(r.name) || (nk(r.username) ? 'u:' + nk(r.username) : 'unknown');
 
-  function parseDurSec(dur) {
+  function parseSec(dur) {
     if (!dur) return 0;
-    const parts = String(dur).trim().split(':').map(Number);
-    if (parts.some(v => !isFinite(v))) return 0;
-    if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
-    if (parts.length === 2) return parts[0] * 60 + parts[1];
-    return 0;
+    const p = String(dur).trim().split(':').map(Number);
+    if (p.some(v => !isFinite(v))) return 0;
+    return p.length === 3 ? p[0]*3600 + p[1]*60 + p[2] : (p.length === 2 ? p[0]*60 + p[1] : 0);
+  }
+  const fmtDur = sec => { const s = Math.round(Math.max(0, Number(sec)||0)); return p2(Math.floor(s/3600))+':'+p2(Math.floor((s%3600)/60))+':'+p2(s%60); };
+  const fmtHM = sec => { const s = Math.round(Math.max(0, Number(sec)||0)), h = Math.floor(s/3600), m = Math.floor((s%3600)/60); return h ? `${h}h ${p2(m)}m` : `${m}m`; };
+  function matchTime(t, lo, hi) {
+    if (!lo && !hi) return true;
+    const s = String(t || '').trim().slice(0, 8);
+    if (!/^\d{2}:\d{2}/.test(s)) return false;
+    const n = s.length === 5 ? s + ':00' : s, a = lo ? lo + ':00' : null, b = hi ? hi + ':59' : null;
+    if (a && b) return a <= b ? (n >= a && n <= b) : (n >= a || n <= b);
+    return a ? n >= a : n <= b;
+  }
+  function notice(txt) { $('statusNotice').textContent = txt || ''; $('statusNotice').classList.toggle('hide', !txt); }
+  function confirmBox(title, txt, lbl, fn) { $('cfmTitle').textContent = title; $('cfmTxt').textContent = txt; $('cfmOk').textContent = lbl; cfmFn = fn; $('cfmModal').classList.remove('hide'); }
+  function dlCsv(name, hdr, rows) {
+    const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const blob = new Blob(['\ufeff' + [hdr.map(q).join(','), ...rows.map(r => r.map(q).join(','))].join('\r\n')], { type:'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1200);
+  }
+  function exportTasks(rows, tag) {
+    const cols = ['work_date','name','username','project','task_link','notes','start_time','end_time','duration','page_seconds'];
+    dlCsv(`Tasks_${safeF(tag)}_${$('fDateFrom').value}_to_${$('fDateTo').value}.csv`, cols, rows.map(r => cols.map(c => r[c] ?? '')));
+  }
+  function setRangeChips(r) { document.querySelectorAll('.chip[data-range]').forEach(b => b.classList.toggle('active', b.dataset.range === r)); }
+  function setQuickChip(q) { document.querySelectorAll('.chip[data-quick]').forEach(b => b.classList.toggle('active', b.dataset.quick === q)); }
+  function syncDates(a, b) { $('fDateFrom').value = $('aDateFrom').value = a; $('fDateTo').value = $('aDateTo').value = b; }
+  function applyPreset(p) {
+    const now = new Date(); let a = ymd(now), b = a;
+    if (p === 'yesterday') a = b = ymd(addDays(now, -1));
+    else if (p === '7d') a = ymd(addDays(now, -6));
+    else if (p === '30d') a = ymd(addDays(now, -29));
+    else if (p === 'month') a = ymd(new Date(now.getFullYear(), now.getMonth(), 1));
+    syncDates(a, b); setRangeChips(p); loadData();
   }
 
-  function fmtDur(sec) {
-    const s = Math.round(Math.max(0, Number(sec) || 0));
-    return pad2(Math.floor(s / 3600)) + ':' + pad2(Math.floor((s % 3600) / 60)) + ':' + pad2(s % 60);
-  }
-
-  function fmtShortHM(sec) {
-    const s = Math.round(Math.max(0, Number(sec) || 0));
-    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
-    return h ? `${h}h ${pad2(m)}m` : `${m}m`;
-  }
-
-  function showNotice(txt) {
-    const n = $('statusNotice');
-    if (!txt) { n.classList.add('hide'); n.textContent = ''; return; }
-    n.textContent = txt;
-    n.classList.remove('hide');
-  }
-
-  function askConfirm(title, text, okLabel, onOk) {
-    $('confirmTitle').textContent = title;
-    $('confirmText').textContent = text;
-    $('confirmOkBtn').textContent = okLabel || 'Confirm';
-    confirmAction = onOk;
-    $('confirmModal').classList.remove('hide');
-  }
-
-  function closeConfirm() {
-    $('confirmModal').classList.add('hide');
-    confirmAction = null;
-  }
-
-  function setActiveRangeChip(name) {
-    document.querySelectorAll('.chip[data-range]').forEach(b =>
-      b.classList.toggle('active', b.dataset.range === name)
-    );
-  }
-
-  function setActiveQuickChip(name) {
-    document.querySelectorAll('.chip[data-quick]').forEach(b =>
-      b.classList.toggle('active', b.dataset.quick === name)
-    );
-  }
-
-  function applyDatePreset(name) {
-    const now = new Date();
-    let from = localYmd(now), to = localYmd(now);
-    if (name === 'yesterday') {
-      const y = localYmd(addDays(now, -1));
-      from = y; to = y;
-    } else if (name === '7d') {
-      from = localYmd(addDays(now, -6));
-    } else if (name === '30d') {
-      from = localYmd(addDays(now, -29));
-    }
-    $('fDateFrom').value = from;
-    $('fDateTo').value = to;
-    setActiveRangeChip(name);
-    loadData();
-  }
-
-  // ---- Supabase Helpers ----
-  async function fetchPaged(table, selectCols, dFrom, dTo, extraFilterFn) {
-    let out = [], offset = 0;
-    while (offset < MAX_FETCH) {
-      let q = sb.from(table).select(selectCols);
+  async function fetchPaged(tbl, cols, dFrom, dTo, fn) {
+    let out = [], off = 0, trunc = false;
+    while (off < MAX_FETCH) {
+      let q = sb.from(tbl).select(cols);
       if (dFrom) q = q.gte('work_date', dFrom);
       if (dTo) q = q.lte('work_date', dTo);
-      if (extraFilterFn) q = extraFilterFn(q);
-      q = q.order('work_date', { ascending: false }).range(offset, offset + PAGE_FETCH - 1);
-      const { data, error } = await q;
+      if (fn) q = fn(q);
+      const { data, error } = await q.order('work_date', { ascending:false }).order('id', { ascending:false }).range(off, off + PAGE_FETCH - 1);
       if (error) throw error;
-      if (!data || !data.length) break;
+      if (!data?.length) break;
       out = out.concat(data);
       if (data.length < PAGE_FETCH) break;
-      offset += PAGE_FETCH;
+      off += PAGE_FETCH; if (off >= MAX_FETCH) trunc = true;
     }
-    return out;
+    return { rows: out, trunc };
   }
-
-  // Deduplicate Starshot daily snapshots: keep ONLY the latest snapshot per (work_date, username)
-  function latestSnapshotsPerDay(rows) {
-    const map = new Map();
+  function dedupeLatest(rows, keyFn) {
+    const m = new Map();
     for (const r of rows) {
-      const k = r.work_date + '|' + normKey(r.username);
-      const prev = map.get(k);
-      const rTs = Date.parse(r.captured_at || '') || 0;
-      const pTs = prev ? (Date.parse(prev.captured_at || '') || 0) : -1;
-      if (!prev || rTs > pTs || (rTs === pTs && (r.id || 0) > (prev.id || 0))) {
-        map.set(k, r);
-      }
+      const k = keyFn(r), prev = m.get(k);
+      const rt = Date.parse(r.captured_at || '') || 0, pt = prev ? (Date.parse(prev.captured_at || '') || 0) : -1;
+      if (!prev || rt > pt || (rt === pt && (r.id || 0) > (prev.id || 0))) m.set(k, r);
     }
-    return [...map.values()];
+    return [...m.values()];
   }
+  const dedupeAcc = rows => dedupeLatest(rows, r => r.work_date + '|' + nk(r.username));
+  const dedupeNU = rows => dedupeLatest(rows, r => r.work_date + '|' + rowKey(r) + '|' + nk(r.username));
 
   async function loadDirectory() {
-    const [eRes, pRes] = await Promise.all([
-      sb.from('employees').select('*').order('name', { ascending: true }),
-      sb.from('projects').select('*').order('name', { ascending: true })
+    const [e, p] = await Promise.all([
+      sb.from('employees').select('*').order('name', { ascending:true }),
+      sb.from('projects').select('*').order('name', { ascending:true })
     ]);
-    if (eRes.error) throw eRes.error;
-    if (pRes.error) throw pRes.error;
-    employees = eRes.data || [];
-    projects = pRes.data || [];
-    syncProjectSelects();
-    renderManageLists();
+    if (e.error) throw e.error; if (p.error) throw p.error;
+    employees = e.data || []; projects = p.data || [];
+    syncProjSelects(); renderManageLists();
   }
 
-  async function loadData() {
-    if (!SB_KEY || SB_KEY.startsWith('PASTE_')) {
-      showNotice('Paste your sb_publishable_... key into SB_KEY in index.html.');
-      return;
-    }
-    let dFrom = $('fDateFrom').value;
-    let dTo = $('fDateTo').value;
-    if (dFrom && dTo && dFrom > dTo) {
-      [dFrom, dTo] = [dTo, dFrom];
-      $('fDateFrom').value = dFrom;
-      $('fDateTo').value = dTo;
-    }
-    showNotice('');
-    const warnings = [];
-
+  async function loadData(keepPage = false) {
+    if (!SB_KEY || SB_KEY.startsWith('PASTE_')) return notice('Paste your sb_publishable_... key into SB_KEY in index.html.');
+    let a = $('fDateFrom').value, b = $('fDateTo').value;
+    if (a && b && a > b) [a, b] = [b, a];
+    syncDates(a, b); notice('');
+    const warns = [];
+    try { await loadDirectory(); } catch (e) { warns.push('employees/projects error: ' + e.message); }
     try {
-      await loadDirectory();
-    } catch (e) {
-      warnings.push('Could not load employees/projects tables: ' + (e.message || e));
-    }
-
+      const mr = await fetchPaged('daily_metrics', 'id,captured_at,work_date,name,username,project,tasks_submitted,billable_time,billable_seconds', a, b);
+      metricsRows = mr.rows; if (mr.trunc) warns.push('daily_metrics capped at 20,000 rows.');
+    } catch (e) { metricsRows = []; warns.push('daily_metrics error: ' + e.message); }
     try {
-      metricsRows = await fetchPaged(
-        'daily_metrics',
-        'id,captured_at,work_date,name,username,project,tasks_submitted,billable_time,billable_seconds',
-        dFrom, dTo
-      );
-    } catch (e) {
-      metricsRows = [];
-      warnings.push('Starshot daily_metrics table not ready yet (' + (e.message || e) + ').');
-    }
+      const tr = await fetchPaged('tasks', 'id,work_date,name,username,project,task_link,notes,start_time,end_time,duration,page_seconds', a, b);
+      taskRows = tr.rows; if (tr.trunc) warns.push('tasks capped at 20,000 rows.');
+    } catch (e) { taskRows = []; warns.push('tasks error: ' + e.message); }
+    if (warns.length) notice(warns.join(' · '));
+    $('aUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString();
 
-    try {
-      taskRows = await fetchPaged(
-        'tasks',
-        'work_date,name,username,project,duration',
-        dFrom, dTo
-      );
-    } catch (e) {
-      taskRows = [];
-      warnings.push('Could not load tasks table: ' + (e.message || e));
-    }
-
-    if (warnings.length) showNotice(warnings.join(' '));
-    buildPeopleModel();
-    syncProjectSelects();
-    applyFilters();
+    conflicts = detectConflicts(taskRows, metricsRows);
+    renderConflictBanner(); buildPeople(); syncProjSelects(); popAdvDropdowns();
+    applyNormal(); applyAdv(keepPage);
   }
 
-  function buildPeopleModel() {
-    const map = new Map();
-    const ensure = (rawUser, fallbackName, fallbackProj, empObj) => {
-      const k = normKey(rawUser || fallbackName || 'unknown');
-      let p = map.get(k);
-      if (!p) {
-        p = {
-          key: k,
-          empId: empObj ? empObj.id : null,
-          inRoster: !!empObj,
-          name: (empObj && empObj.name) || fallbackName || rawUser || 'Unknown',
-          username: (empObj && empObj.username) || rawUser || '',
-          role: (empObj && empObj.role) || 'Junior Data Analyst, Data & Analytics',
-          project: (empObj && empObj.project) || fallbackProj || '',
-          usernamesUsed: new Set(),
-          projectsUsed: new Set(),
-          hasStarshot: false,
-          billableSec: 0,
-          tasksCompleted: 0,
-          lastCapturedAt: null,
-          extTasks: 0,
-          extSec: 0
-        };
-        map.set(k, p);
-      }
-      if (rawUser) p.usernamesUsed.add(String(rawUser).trim());
-      if (fallbackProj) p.projectsUsed.add(String(fallbackProj).trim());
-      if (!p.project && fallbackProj) p.project = String(fallbackProj).trim();
+  function detectConflicts(tRows, mRows) {
+    const byU = new Map(), byN = new Map();
+    const visit = r => {
+      const rn = String(r.name || '').trim(), ru = String(r.username || '').trim();
+      if (!rn || !ru) return;
+      const kN = nk(rn), kU = nk(ru), dt = r.work_date || '';
+      if (!byU.has(kU)) byU.set(kU, { u:ru, names:new Map(), dates:new Set() });
+      byU.get(kU).names.set(kN, rn); if (dt) byU.get(kU).dates.add(dt);
+      if (!byN.has(kN)) byN.set(kN, { n:rn, users:new Map(), dates:new Set() });
+      byN.get(kN).users.set(kU, ru); if (dt) byN.get(kN).dates.add(dt);
+    };
+    tRows.forEach(visit); mRows.forEach(visit);
+    const uMap = new Map(), nMap = new Map(), items = [];
+    const span = s => { const a = [...s].sort(); return a.length <= 1 ? (a[0] || '') : `${a[0]} to ${a[a.length-1]}`; };
+    for (const [k, v] of byU) if (v.names.size > 1) {
+      const names = [...v.names.values()].sort();
+      uMap.set(k, { u:v.u, names });
+      items.push(`Username "${v.u}" was used by ${names.length} users (${names.join(', ')}) [${span(v.dates)}]`);
+    }
+    for (const [k, v] of byN) if (v.users.size > 1) {
+      const users = [...v.users.values()].sort();
+      nMap.set(k, { n:v.n, users });
+      items.push(`User "${v.n}" used ${users.length} usernames (${users.join(', ')}) [${span(v.dates)}]`);
+    }
+    return { uMap, nMap, items };
+  }
+  const rowHasConf = r => (nk(r.name) && conflicts.nMap.has(nk(r.name))) || (nk(r.username) && conflicts.uMap.has(nk(r.username)));
+  function personConf(p) {
+    const out = [];
+    if (conflicts.nMap.has(p.key)) out.push(`Used multiple usernames: ${conflicts.nMap.get(p.key).users.join(', ')}`);
+    for (const u of p.users) if (conflicts.uMap.has(nk(u))) out.push(`Username "${u}" shared by: ${conflicts.uMap.get(nk(u)).names.join(', ')}`);
+    return out;
+  }
+  function renderConflictBanner() {
+    const b = $('conflictBanner');
+    if (!conflicts.items.length) { b.classList.add('hide'); return; }
+    const shown = showAllConf ? conflicts.items : conflicts.items.slice(0, 4);
+    b.classList.remove('hide');
+    b.innerHTML = `<div class="warn-head"><span>⚠ ${conflicts.items.length} Login Warning${conflicts.items.length===1?'':'s'} Detected</span><div class="grp">` +
+      (!advMode ? '<button type="button" id="bAdvBtn" class="mini">Inspect in Advanced Mode</button>' : '') +
+      (conflicts.items.length > 4 ? `<button type="button" id="bAllBtn" class="mini">${showAllConf?'Show fewer':'Show all ('+conflicts.items.length+')'}</button>` : '') +
+      `</div></div><ul class="warn-list">${shown.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`;
+    if ($('bAdvBtn')) $('bAdvBtn').onclick = () => { $('aOnlyConf').checked = true; setMode(true); };
+    if ($('bAllBtn')) $('bAllBtn').onclick = () => { showAllConf = !showAllConf; renderConflictBanner(); };
+  }
+
+  function buildPeople() {
+    const m = new Map();
+    const get = (k, name, role, proj, emp) => {
+      if (!m.has(k)) m.set(k, { key:k, empId:emp?.id||null, inRoster:!!emp, name:emp?.name||name||'Unknown', role:emp?.role||role||'Junior Data Analyst, Data & Analytics', project:emp?.project||proj||'', rawNames:new Set(), users:new Set(), projs:new Set(), hasSS:false, billSec:0, ssTasks:0, lastAt:null, extTasks:0, extSec:0 });
+      const p = m.get(k);
+      if (name) p.rawNames.add(String(name).trim());
+      if (proj) p.projs.add(String(proj).trim());
+      if (!p.project && proj) p.project = String(proj).trim();
       return p;
     };
-
-    for (const emp of employees) {
-      const p = ensure(emp.username, emp.name, emp.project, emp);
-      p.usernamesUsed.add(String(emp.username).trim());
+    for (const e of employees) get(nk(e.name) || ('u:'+nk(e.username)), e.name, e.role, e.project, e);
+    for (const r of dedupeNU(metricsRows)) {
+      const p = get(rowKey(r), r.name || r.username, null, r.project, null);
+      if (r.username) p.users.add(String(r.username).trim());
+      p.hasSS = true; p.billSec += Number(r.billable_seconds)||0; p.ssTasks += Number(r.tasks_submitted)||0;
+      if (r.captured_at && (!p.lastAt || Date.parse(r.captured_at) > Date.parse(p.lastAt))) p.lastAt = r.captured_at;
     }
-
-    const dailyLatest = latestSnapshotsPerDay(metricsRows);
-    for (const r of dailyLatest) {
-      const p = ensure(r.username, r.name, r.project, null);
-      p.hasStarshot = true;
-      p.billableSec += Number(r.billable_seconds) || 0;
-      p.tasksCompleted += Number(r.tasks_submitted) || 0;
-      if (r.captured_at && (!p.lastCapturedAt || Date.parse(r.captured_at) > Date.parse(p.lastCapturedAt))) {
-        p.lastCapturedAt = r.captured_at;
-      }
-    }
-
     for (const r of taskRows) {
-      const p = ensure(r.username, r.name, r.project, null);
-      p.extTasks += 1;
-      p.extSec += parseDurSec(r.duration);
+      const p = get(rowKey(r), r.name || r.username, null, r.project, null);
+      if (r.username) p.users.add(String(r.username).trim());
+      p.extTasks++; p.extSec += parseSec(r.duration);
     }
-
-    people = [...map.values()].map(p => ({
-      ...p,
-      usernamesArr: [...p.usernamesUsed].filter(Boolean),
-      projectsArr: [...p.projectsUsed].filter(Boolean)
-    })).sort((a, b) => a.name.localeCompare(b.name));
+    people = [...m.values()].map(p => ({ ...p, rawNames:[...p.rawNames], users:[...p.users].sort(), projs:[...p.projs].sort() }))
+      .map(p => ({ ...p, conf:personConf(p) })).sort((a,b) => a.name.localeCompare(b.name));
   }
 
-  function syncProjectSelects() {
-    const curFilter = $('fProject').value;
-    const set = new Set(projects.map(p => p.name));
-    for (const r of people) {
-      if (r.project) set.add(r.project);
-      for (const pr of r.projectsArr) set.add(pr);
-    }
-    const list = [...set].filter(Boolean).sort((a, b) => a.localeCompare(b));
-
-    $('fProject').innerHTML = '<option value="">All projects</option>' +
-      list.map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('');
-    if (curFilter && set.has(curFilter)) $('fProject').value = curFilter;
-
-    const curEmpProj = $('empProj').value;
-    const projOnly = projects.map(p => p.name).sort((a, b) => a.localeCompare(b));
-    $('empProj').innerHTML = (projOnly.length ? projOnly : ['soundwave human caption', 'strong label'])
-      .map(n => `<option value="${escHtml(n)}">${escHtml(n)}</option>`).join('');
-    if (curEmpProj && [...$('empProj').options].some(o => o.value === curEmpProj)) $('empProj').value = curEmpProj;
+  function syncProjSelects() {
+    const cur = $('fProject').value, set = new Set(projects.map(p => p.name));
+    people.forEach(p => { if (p.project) set.add(p.project); p.projs.forEach(x => set.add(x)); });
+    const list = [...set].filter(Boolean).sort();
+    $('fProject').innerHTML = '<option value="">All projects</option>' + list.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    if (cur && set.has(cur)) $('fProject').value = cur;
+    const ep = projects.map(p => p.name).sort(), curE = $('empProj').value;
+    $('empProj').innerHTML = (ep.length ? ep : ['soundwave human caption','strong label']).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+    if (curE && [...$('empProj').options].some(o => o.value === curE)) $('empProj').value = curE;
   }
 
-  function applyFilters() {
-    const proj = $('fProject').value;
-    const q = $('fSearch').value.trim().toLowerCase();
-    const minHStr = $('fMinHours').value.trim();
-    const minTStr = $('fMinTasks').value.trim();
-    const hasMinH = minHStr !== '' && isFinite(Number(minHStr));
-    const hasMinT = minTStr !== '' && isFinite(Number(minTStr));
-    const minSec = hasMinH ? Number(minHStr) * 3600 : null;
-    const minTasks = hasMinT ? Number(minTStr) : null;
-
-    visiblePeople = people.filter(p => {
-      if (proj && p.project !== proj && !p.projectsArr.includes(proj)) return false;
-      if (q) {
-        const hay = [p.name, p.username, p.role, p.project, ...p.usernamesArr].join(' ').toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      if (hasMinH && !(p.hasStarshot && p.billableSec > minSec)) return false;
-      if (hasMinT && !(p.hasStarshot && p.tasksCompleted > minTasks)) return false;
+  function applyNormal() {
+    const pr = $('fProject').value, q = $('fSearch').value.trim().toLowerCase();
+    const mh = $('fMinHours').value.trim(), mt = $('fMinTasks').value.trim();
+    const minS = mh !== '' ? Number(mh)*3600 : null, minT = mt !== '' ? Number(mt) : null;
+    visPeople = people.filter(p => {
+      if (pr && p.project !== pr && !p.projs.includes(pr)) return false;
+      if (q && ![p.name, p.role, p.project, ...p.users].join(' ').toLowerCase().includes(q)) return false;
+      if (minS !== null && !(p.hasSS && p.billSec > minS)) return false;
+      if (minT !== null && !(p.hasSS && p.ssTasks > minT)) return false;
       return true;
     });
-
-    const thresholdActive = hasMinH || hasMinT;
-    $('listCount').textContent = `${visiblePeople.length} of ${people.length} user${people.length === 1 ? '' : 's'}`;
-
-    if (activeKey && !people.some(p => p.key === activeKey)) {
-      activeKey = null;
-      hidePersonGraph();
-    }
-
-    renderEmpList(thresholdActive);
-    renderCompareBar();
-    renderDetail();
+    $('listCount').textContent = `${visPeople.length} of ${people.length} user${people.length===1?'':'s'}`;
+    if (activeKey && !people.some(p => p.key === activeKey)) { activeKey = null; hidePChart(); }
+    renderEmpList(minS !== null || minT !== null); renderCmpBar(); renderDetail();
   }
 
-  function renderEmpList(showMetricsBadge) {
-    const box = $('empList');
-    if (!visiblePeople.length) {
-      box.innerHTML = '<div class="empty-state">No employees match the current filters.</div>';
-      return;
-    }
-
-    box.innerHTML = visiblePeople.map(p => {
-      const initial = (p.name || p.username || '?').trim().charAt(0).toUpperCase();
-      const meetsTarget = p.hasStarshot && p.billableSec > 21600 && p.tasksCompleted > 150;
-      const dotCls = meetsTarget ? 'target' : ((p.hasStarshot || p.extTasks > 0) ? 'active' : '');
-      const subParts = [p.role || 'Junior Data Analyst, Data & Analytics'];
-      if (p.project) subParts.push(p.project);
-      const isChecked = checkedKeys.has(p.key);
-      const tag = showMetricsBadge && p.hasStarshot
-        ? `${fmtShortHM(p.billableSec)} · ${p.tasksCompleted}`
-        : (!p.inRoster ? 'Not in team list' : '');
-
-      return `
-        <div class="emp-row ${p.key === activeKey ? 'active' : ''}" data-key="${escHtml(p.key)}">
-          <input type="checkbox" class="emp-check" data-chk="${escHtml(p.key)}" ${isChecked ? 'checked' : ''} title="Select for comparison graph">
-          <span class="dot ${dotCls}"></span>
-          <span class="avatar">${escHtml(initial)}</span>
-          <div class="emp-text">
-            <span class="emp-name">${escHtml(p.name)}</span>
-            <span class="emp-meta">${escHtml(subParts.join(' · '))}</span>
-          </div>
-          ${tag ? `<span class="emp-tag num">${escHtml(tag)}</span>` : ''}
-        </div>`;
+  function renderEmpList(showBadge) {
+    if (!visPeople.length) { $('empList').innerHTML = '<div class="empty">No employees match the current filters.</div>'; return; }
+    $('empList').innerHTML = visPeople.map(p => {
+      const bad = p.conf.length > 0, ok = p.hasSS && p.billSec > 21600 && p.ssTasks > 150;
+      const dot = bad ? 'bad' : (ok ? 'ok' : (p.hasSS || p.extTasks ? 'act' : ''));
+      const sub = [p.role, p.project].filter(Boolean).join(' · ');
+      return `<div class="emp-row ${p.key===activeKey?'active':''}" data-k="${esc(p.key)}">
+        <input type="checkbox" class="emp-chk" data-chk="${esc(p.key)}" ${checked.has(p.key)?'checked':''}>
+        <span class="dot ${dot}"></span><span class="av">${esc((p.name||'?')[0].toUpperCase())}</span>
+        <div class="emp-txt"><span class="emp-nm">${esc(p.name)}</span><span class="emp-sub">${esc(sub)}</span></div>
+        ${bad?'<span class="tag bad">Conflict</span>':''}
+        ${showBadge&&p.hasSS?`<span class="tag num">${fmtHM(p.billSec)} · ${p.ssTasks}</span>`:''}
+        ${!p.inRoster&&!bad?'<span class="tag">Not in team</span>':''}
+      </div>`;
     }).join('');
   }
-
-  function renderCompareBar() {
-    const bar = $('compareBar');
-    const valid = [...checkedKeys].filter(k => people.some(p => p.key === k));
-    checkedKeys = new Set(valid);
-    bar.classList.toggle('hide', valid.length === 0);
-    $('selectedCount').textContent = `${valid.length} selected`;
+  function renderCmpBar() {
+    checked = new Set([...checked].filter(k => people.some(p => p.key === k)));
+    $('compareBar').classList.toggle('hide', !checked.size);
+    $('selectedCount').textContent = `${checked.size} selected`;
   }
-
   function renderDetail() {
     const p = people.find(x => x.key === activeKey);
-    if (!p) {
-      $('detailEmpty').classList.remove('hide');
-      $('detailBody').classList.add('hide');
-      return;
-    }
-    $('detailEmpty').classList.add('hide');
-    $('detailBody').classList.remove('hide');
-
-    $('dAvatar').textContent = (p.name || p.username || '?').trim().charAt(0).toUpperCase();
-    $('dName').textContent = p.name;
-    $('dSub').textContent = p.role || 'Junior Data Analyst, Data & Analytics';
-    $('dAddRosterBtn').classList.toggle('hide', p.inRoster);
-
-    $('dUsername').textContent = p.usernamesArr.length ? p.usernamesArr.join(', ') : p.username || '—';
-    $('dProject').textContent = p.project || (p.projectsArr.join(', ') || '—');
-    $('dBillable').textContent = p.hasStarshot ? fmtDur(p.billableSec) : '—';
-    $('dTasks').textContent = p.hasStarshot ? p.tasksCompleted.toLocaleString() : '—';
-
+    $('detailEmpty').classList.toggle('hide', !!p); $('detailBody').classList.toggle('hide', !p);
+    if (!p) return;
+    $('dAvatar').textContent = (p.name||'?')[0].toUpperCase();
+    $('dName').textContent = p.name; $('dSub').textContent = p.role;
+    $('dAddBtn').classList.toggle('hide', p.inRoster);
+    $('dConflict').classList.toggle('hide', !p.conf.length);
+    $('dConflict').innerHTML = p.conf.length ? '<b>⚠ Warning:</b> ' + p.conf.map(esc).join(' · ') : '';
+    $('dUsername').textContent = p.users.length ? p.users.join(', ') : '—';
+    $('dProject').textContent = p.project || p.projs.join(', ') || '—';
+    $('dBillable').textContent = p.hasSS ? fmtDur(p.billSec) : '—';
+    $('dTasks').textContent = p.hasSS ? p.ssTasks.toLocaleString() : '—';
     const notes = [];
-    if (!p.hasStarshot) notes.push('No Starshot info-panel capture in these dates yet.');
-    else if (p.lastCapturedAt) notes.push('Starshot updated ' + new Date(p.lastCapturedAt).toLocaleString());
-    if (p.extTasks > 0) notes.push(`Extension logged ${p.extTasks} task${p.extTasks === 1 ? '' : 's'} (${fmtDur(p.extSec)})`);
+    if (!p.hasSS) notes.push('No Starshot info-panel capture in these dates yet.');
+    else if (p.lastAt) notes.push('Starshot updated ' + new Date(p.lastAt).toLocaleString());
+    if (p.extTasks) notes.push(`Extension logged ${p.extTasks} tasks (${fmtDur(p.extSec)})`);
     $('dNote').textContent = notes.join(' · ');
   }
 
-  // ---- On-Demand Graphs ----
-  function hidePersonGraph() {
-    $('personChartBox').classList.add('hide');
-    $('pGraphErr').textContent = '';
-    if (personChartInst) { personChartInst.destroy(); personChartInst = null; }
-  }
-
-  async function buildPersonGraph() {
-    const p = people.find(x => x.key === activeKey);
-    if (!p) return;
-    $('pGraphErr').textContent = '';
-
-    const wantBillable = $('pOptBillable').checked;
-    const wantTasks = $('pOptTasks').checked;
-    const wantExt = $('pOptExt').checked;
-    if (!wantBillable && !wantTasks && !wantExt) {
-      $('pGraphErr').textContent = 'Select at least one metric to generate a graph.';
-      return;
-    }
-
-    const span = $('pGraphRange').value;
-    let dFrom = $('fDateFrom').value || localYmd(new Date());
-    let dTo = $('fDateTo').value || localYmd(new Date());
-    if (span === '7d') {
-      const now = new Date();
-      dFrom = localYmd(addDays(now, -6));
-      dTo = localYmd(now);
-    } else if (span === '30d') {
-      const now = new Date();
-      dFrom = localYmd(addDays(now, -29));
-      dTo = localYmd(now);
-    }
-
-    let mRows = metricsRows;
-    let tRows = taskRows;
-    const userList = p.usernamesArr.length ? p.usernamesArr : [p.username];
-
-    if (span !== 'selected') {
-      $('personGraphBtn').disabled = true;
-      try {
-        if (wantBillable || wantTasks) {
-          mRows = await fetchPaged(
-            'daily_metrics',
-            'id,captured_at,work_date,username,tasks_submitted,billable_seconds',
-            dFrom, dTo,
-            q => q.in('username', userList)
-          );
-        }
-        if (wantExt) {
-          tRows = await fetchPaged(
-            'tasks',
-            'work_date,username',
-            dFrom, dTo,
-            q => q.in('username', userList)
-          );
-        }
-      } catch (e) {
-        $('pGraphErr').textContent = 'Failed to load graph data: ' + (e.message || e);
-        $('personGraphBtn').disabled = false;
-        return;
-      }
-      $('personGraphBtn').disabled = false;
-    }
-
-    const dailyMap = new Map();
-    for (const r of latestSnapshotsPerDay(mRows)) {
-      if (normKey(r.username) !== p.key) continue;
-      const d = r.work_date;
-      const cur = dailyMap.get(d) || { billableSec: 0, tasks: 0, ext: 0 };
-      cur.billableSec += Number(r.billable_seconds) || 0;
-      cur.tasks += Number(r.tasks_submitted) || 0;
-      dailyMap.set(d, cur);
-    }
-    for (const r of tRows) {
-      if (normKey(r.username) !== p.key) continue;
-      const d = r.work_date;
-      const cur = dailyMap.get(d) || { billableSec: 0, tasks: 0, ext: 0 };
-      cur.ext += 1;
-      dailyMap.set(d, cur);
-    }
-
-    // Build date axis
-    const labels = [];
-    const startDt = new Date(dFrom + 'T00:00:00');
+  // ---- 7-Day History & On-Demand Graphs ----
+  async function fetch7Days(targets) {
+    const dTo = $('fDateTo').value || ymd(new Date());
     const endDt = new Date(dTo + 'T00:00:00');
-    for (let d = new Date(startDt); d <= endDt && labels.length < 32; d.setDate(d.getDate() + 1)) {
-      labels.push(localYmd(d));
-    }
-    if (!labels.length) labels.push(...[...dailyMap.keys()].sort());
+    const dFrom = ymd(addDays(endDt, -6));
+    const labels = []; for (let i = 6; i >= 0; i--) labels.push(ymd(addDays(endDt, -i)));
+    const names = [...new Set(targets.flatMap(p => p.rawNames.length ? p.rawNames : [p.name]))];
+    const fn = q => targets.some(p => p.key.startsWith('u:')) ? null : q.in('name', names);
+    const [mRes, tRes] = await Promise.all([
+      fetchPaged('daily_metrics', 'id,captured_at,work_date,name,username,project,tasks_submitted,billable_seconds', dFrom, dTo, fn),
+      fetchPaged('tasks', 'id,work_date,name,username,project,duration', dFrom, dTo, fn)
+    ]);
+    const conf = detectConflicts(tRes.rows, mRes.rows);
+    const isC = r => (nk(r.name) && conf.nMap.has(nk(r.name))) || (nk(r.username) && conf.uMap.has(nk(r.username)));
+    return { dFrom, dTo, labels, mRows: dedupeNU(mRes.rows), tRows: tRes.rows, isC };
+  }
 
-    const datasets = [];
-    if (wantBillable) {
-      datasets.push({
-        type: 'bar',
-        label: 'Billable Hours',
-        data: labels.map(d => +(((dailyMap.get(d)?.billableSec) || 0) / 3600).toFixed(2)),
-        backgroundColor: 'rgba(79,70,229,0.75)',
-        borderRadius: 5,
-        yAxisID: 'yHours',
-        maxBarThickness: 32
-      });
-    }
-    const countAxis = wantBillable ? 'yCount' : 'yCount';
-    if (wantTasks) {
-      datasets.push({
-        type: labels.length > 2 ? 'line' : 'bar',
-        label: 'Tasks Completed',
-        data: labels.map(d => (dailyMap.get(d)?.tasks) || 0),
-        borderColor: '#16a34a',
-        backgroundColor: labels.length > 2 ? 'rgba(22,163,74,0.12)' : 'rgba(22,163,74,0.75)',
-        borderWidth: 2,
-        tension: 0.25,
-        pointRadius: 3,
-        yAxisID: countAxis,
-        maxBarThickness: 32
-      });
-    }
-    if (wantExt) {
-      datasets.push({
-        type: labels.length > 2 ? 'line' : 'bar',
-        label: 'Extension Tasks',
-        data: labels.map(d => (dailyMap.get(d)?.ext) || 0),
-        borderColor: '#d97706',
-        backgroundColor: labels.length > 2 ? 'rgba(217,119,6,0.12)' : 'rgba(217,119,6,0.75)',
-        borderWidth: 2,
-        tension: 0.25,
-        pointRadius: 3,
-        borderDash: labels.length > 2 ? [4, 3] : undefined,
-        yAxisID: countAxis,
-        maxBarThickness: 32
-      });
-    }
+  function buildTimeChart(canvasId, prev, labels, dayMap, opts) {
+    if (prev) prev.destroy();
+    const ds = [];
+    if (opts.bill) ds.push({ type:'bar', label:'Billable Hours', data:labels.map(d => +((dayMap.get(d)?.billSec||0)/3600).toFixed(2)), backgroundColor:'rgba(79,70,229,.78)', borderRadius:4, yAxisID:'yH', maxBarThickness:30 });
+    if (opts.task) ds.push({ type:'line', label:'Tasks Completed', data:labels.map(d => dayMap.get(d)?.ssTasks||0), borderColor:'#16a34a', backgroundColor:'rgba(22,163,74,.14)', borderWidth:2, tension:.25, pointRadius:3, yAxisID:'yC' });
+    if (opts.ext) ds.push({ type:'line', label:'Extension Tasks', data:labels.map(d => dayMap.get(d)?.extTasks||0), borderColor:'#d97706', borderDash:[4,3], borderWidth:2, tension:.25, pointRadius:3, yAxisID:'yC' });
+    const scales = { x:{ grid:{display:false}, ticks:{font:{size:10}} } };
+    if (opts.bill) scales.yH = { position:'left', beginAtZero:true, ticks:{callback:v=>v+'h', font:{size:11}}, grid:{color:'#f1f5f9'} };
+    if (opts.task||opts.ext) scales.yC = { position:opts.bill?'right':'left', beginAtZero:true, ticks:{precision:0, font:{size:11}}, grid:{display:!opts.bill, color:'#f1f5f9'} };
+    return new Chart($(canvasId), { type:'bar', data:{labels, datasets:ds}, options:{ responsive:true, maintainAspectRatio:false, interaction:{mode:'index',intersect:false}, plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}}}, scales } });
+  }
+  function buildMultiChart(canvasId, prev, items, opts) {
+    if (prev) prev.destroy();
+    const ds = [];
+    if (opts.bill) ds.push({ label:'Billable Hours', data:items.map(p => +(p.billSec/3600).toFixed(2)), backgroundColor:'#4f46e5', borderRadius:4, yAxisID:'yH' });
+    if (opts.task) ds.push({ label:'Tasks Completed', data:items.map(p => p.ssTasks), backgroundColor:'#16a34a', borderRadius:4, yAxisID:'yC' });
+    if (opts.ext) ds.push({ label:'Extension Tasks', data:items.map(p => p.extTasks), backgroundColor:'#d97706', borderRadius:4, yAxisID:'yC' });
+    const scales = { x:{ grid:{display:false}, ticks:{font:{size:11}} } };
+    if (opts.bill) scales.yH = { position:'left', beginAtZero:true, ticks:{callback:v=>v+'h', font:{size:11}}, grid:{color:'#f1f5f9'} };
+    if (opts.task||opts.ext) scales.yC = { position:opts.bill?'right':'left', beginAtZero:true, ticks:{precision:0, font:{size:11}}, grid:{display:!opts.bill, color:'#f1f5f9'} };
+    return new Chart($(canvasId), { type:'bar', data:{labels:items.map(p=>p.name), datasets:ds}, options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'bottom',labels:{boxWidth:11}}}, scales } });
+  }
 
-    const scales = {
-      x: { grid: { display: false }, ticks: { font: { size: 10 }, maxRotation: 45 } }
-    };
-    if (wantBillable) {
-      scales.yHours = {
-        position: 'left',
-        beginAtZero: true,
-        ticks: { callback: v => v + 'h', font: { size: 11 } },
-        grid: { color: '#f1f5f9' }
-      };
-    }
-    if (wantTasks || wantExt) {
-      scales.yCount = {
-        position: wantBillable ? 'right' : 'left',
-        beginAtZero: true,
-        ticks: { precision: 0, font: { size: 11 } },
-        grid: { display: !wantBillable, color: '#f1f5f9' }
-      };
-    }
+  function hidePChart() { $('pChartBox').classList.add('hide'); $('pGraphErr').textContent = ''; if (pChartInst) { pChartInst.destroy(); pChartInst = null; } }
+  async function showPersonGraph() {
+    const p = people.find(x => x.key === activeKey); if (!p) return;
+    const opts = { bill:$('pOptBill').checked, task:$('pOptTask').checked, ext:$('pOptExt').checked };
+    if (!opts.bill && !opts.task && !opts.ext) { $('pGraphErr').textContent = 'Select at least one metric.'; return; }
+    $('pGraphBtn').disabled = true; $('pGraphErr').textContent = '';
+    try {
+      const d = await fetch7Days([p]);
+      const dm = new Map(d.labels.map(dt => [dt, { billSec:0, ssTasks:0, extTasks:0 }]));
+      for (const r of d.mRows) if (rowKey(r) === p.key && dm.has(r.work_date)) { const c = dm.get(r.work_date); c.billSec += Number(r.billable_seconds)||0; c.ssTasks += Number(r.tasks_submitted)||0; }
+      for (const r of d.tRows) if (rowKey(r) === p.key && dm.has(r.work_date)) dm.get(r.work_date).extTasks++;
+      $('pChartTitle').textContent = `${p.name} (${d.dFrom} → ${d.dTo})`;
+      $('pChartBox').classList.remove('hide');
+      pChartInst = buildTimeChart('pChart', pChartInst, d.labels, dm, opts);
+    } catch (e) { $('pGraphErr').textContent = e.message; }
+    $('pGraphBtn').disabled = false;
+  }
 
-    $('personChartTitle').textContent = `${p.name} (${dFrom === dTo ? dFrom : dFrom + ' → ' + dTo})`;
-    $('personChartBox').classList.remove('hide');
-    if (personChartInst) personChartInst.destroy();
-    personChartInst = new Chart($('personChart'), {
-      type: 'bar',
-      data: { labels, datasets },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false },
-        plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
-        scales
+  function hideHistChart() { $('histChartBox').classList.add('hide'); if (histChartInst) { histChartInst.destroy(); histChartInst = null; } }
+  async function openHistory(mode) {
+    const targets = mode === 'person' ? people.filter(p => p.key === activeKey) : people.filter(p => checked.has(p.key));
+    if (!targets.length) return;
+    const btn = mode === 'person' ? $('pHistBtn') : $('cmpHistBtn'); btn.disabled = true;
+    try {
+      const d = await fetch7Days(targets);
+      hideHistChart();
+      if (mode === 'person') {
+        const p = targets[0];
+        const dm = new Map(d.labels.map(dt => [dt, { date:dt, users:new Set(), billSec:0, ssTasks:0, extTasks:0, extSec:0, conf:false }]));
+        for (const r of d.mRows) if (rowKey(r) === p.key && dm.has(r.work_date)) {
+          const c = dm.get(r.work_date); if (r.username) c.users.add(String(r.username).trim());
+          c.billSec += Number(r.billable_seconds)||0; c.ssTasks += Number(r.tasks_submitted)||0; if (d.isC(r)) c.conf = true;
+        }
+        for (const r of d.tRows) if (rowKey(r) === p.key && dm.has(r.work_date)) {
+          const c = dm.get(r.work_date); if (r.username) c.users.add(String(r.username).trim());
+          c.extTasks++; c.extSec += parseSec(r.duration); if (d.isC(r)) c.conf = true;
+        }
+        const rows = [...d.labels].reverse().map(dt => { const c = dm.get(dt); return { ...c, uTxt:[...c.users].sort().join(', ')||'—' }; });
+        const tb = rows.reduce((s,r)=>s+r.billSec,0), ts = rows.reduce((s,r)=>s+r.ssTasks,0), te = rows.reduce((s,r)=>s+r.extTasks,0), tes = rows.reduce((s,r)=>s+r.extSec,0);
+        histState = { mode:'person', p, d, dm, rows };
+        $('histTitle').textContent = `Previous 7 Days — ${p.name} (${d.dFrom} to ${d.dTo})`;
+        $('histStats').innerHTML = `<div class="h-stat"><div class="h-lbl">Billable</div><div class="h-val">${fmtDur(tb)}</div></div><div class="h-stat"><div class="h-lbl">Starshot Tasks</div><div class="h-val">${ts.toLocaleString()}</div></div><div class="h-stat"><div class="h-lbl">Ext. Tasks</div><div class="h-val">${te}</div></div><div class="h-stat"><div class="h-lbl">Ext. Time</div><div class="h-val">${fmtDur(tes)}</div></div>`;
+        $('histHead').innerHTML = '<tr><th>Date</th><th>Username(s) Used</th><th>Billable Hours</th><th>Tasks Completed</th><th>Ext Tasks</th><th>Ext Time</th><th>Flag</th></tr>';
+        $('histBody').innerHTML = rows.map(r => `<tr class="${r.conf?'bad-row':''}"><td class="num">${r.date}</td><td class="num">${esc(r.uTxt)}</td><td class="num">${r.billSec?fmtDur(r.billSec):'—'}</td><td class="num">${r.ssTasks?r.ssTasks.toLocaleString():'—'}</td><td class="num">${r.extTasks||0}</td><td class="num">${r.extSec?fmtDur(r.extSec):'—'}</td><td>${r.conf?'<span class="tag bad">Conflict</span>':'—'}</td></tr>`).join('');
+        $('histFoot').innerHTML = `<tr><td colspan="2">Total (7 days)</td><td class="num">${fmtDur(tb)}</td><td class="num">${ts.toLocaleString()}</td><td class="num">${te}</td><td class="num">${fmtDur(tes)}</td><td></td></tr>`;
+      } else {
+        const items = targets.map(p => {
+          const users = new Set(); let billSec=0, ssTasks=0, extTasks=0, extSec=0, conf=false;
+          for (const r of d.mRows) if (rowKey(r) === p.key) { if (r.username) users.add(r.username); billSec += Number(r.billable_seconds)||0; ssTasks += Number(r.tasks_submitted)||0; if (d.isC(r)) conf = true; }
+          for (const r of d.tRows) if (rowKey(r) === p.key) { if (r.username) users.add(r.username); extTasks++; extSec += parseSec(r.duration); if (d.isC(r)) conf = true; }
+          return { name:p.name, uTxt:[...users].sort().join(', ')||'—', billSec, ssTasks, extTasks, extSec, conf };
+        });
+        const tb = items.reduce((s,r)=>s+r.billSec,0), ts = items.reduce((s,r)=>s+r.ssTasks,0), te = items.reduce((s,r)=>s+r.extTasks,0), tes = items.reduce((s,r)=>s+r.extSec,0);
+        histState = { mode:'compare', d, items };
+        $('histTitle').textContent = `Previous 7 Days — ${items.length} Selected (${d.dFrom} to ${d.dTo})`;
+        $('histStats').innerHTML = `<div class="h-stat"><div class="h-lbl">Billable</div><div class="h-val">${fmtDur(tb)}</div></div><div class="h-stat"><div class="h-lbl">Starshot Tasks</div><div class="h-val">${ts.toLocaleString()}</div></div><div class="h-stat"><div class="h-lbl">Ext. Tasks</div><div class="h-val">${te}</div></div><div class="h-stat"><div class="h-lbl">Ext. Time</div><div class="h-val">${fmtDur(tes)}</div></div>`;
+        $('histHead').innerHTML = '<tr><th>Name</th><th>Username(s) Used</th><th>Billable Hours</th><th>Tasks Completed</th><th>Ext Tasks</th><th>Ext Time</th><th>Flag</th></tr>';
+        $('histBody').innerHTML = items.map(r => `<tr class="${r.conf?'bad-row':''}"><td><b>${esc(r.name)}</b></td><td class="num">${esc(r.uTxt)}</td><td class="num">${r.billSec?fmtDur(r.billSec):'—'}</td><td class="num">${r.ssTasks?r.ssTasks.toLocaleString():'—'}</td><td class="num">${r.extTasks}</td><td class="num">${r.extSec?fmtDur(r.extSec):'—'}</td><td>${r.conf?'<span class="tag bad">Conflict</span>':'—'}</td></tr>`).join('');
+        $('histFoot').innerHTML = `<tr><td colspan="2">Total (${items.length} users)</td><td class="num">${fmtDur(tb)}</td><td class="num">${ts.toLocaleString()}</td><td class="num">${te}</td><td class="num">${fmtDur(tes)}</td><td></td></tr>`;
+      }
+      $('histModal').classList.remove('hide');
+    } catch (e) { notice('Could not load 7-day history: ' + e.message); }
+    btn.disabled = false;
+  }
+
+  // ---- ADVANCED MODE ----
+  function popAdvDropdowns() {
+    const cN = $('aName').value, cU = $('aUser').value, cP = $('aProject').value;
+    const ns = new Map(), us = new Map(), ps = new Set(projects.map(x => x.name));
+    for (const e of employees) { if (e.name) ns.set(nk(e.name), e.name); if (e.username) us.set(nk(e.username), e.username); if (e.project) ps.add(e.project); }
+    for (const r of [...taskRows, ...metricsRows]) { if (r.name) ns.set(nk(r.name), r.name); if (r.username) us.set(nk(r.username), r.username); if (r.project) ps.add(r.project); }
+    $('aName').innerHTML = '<option value="">All names</option>' + [...ns.entries()].sort((a,b)=>a[1].localeCompare(b[1])).map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('');
+    $('aUser').innerHTML = '<option value="">All usernames</option>' + [...us.entries()].sort((a,b)=>a[1].localeCompare(b[1])).map(([k,v])=>`<option value="${esc(k)}">${esc(v)}</option>`).join('');
+    $('aProject').innerHTML = '<option value="">All projects</option>' + [...ps].filter(Boolean).sort().map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('');
+    if (cN && ns.has(cN)) $('aName').value = cN; if (cU && us.has(cU)) $('aUser').value = cU; if (cP && ps.has(cP)) $('aProject').value = cP;
+  }
+
+  function applyAdv(keepPage = false) {
+    const sN = $('aName').value, sU = $('aUser').value, sP = $('aProject').value;
+    const tF = $('aTimeFrom').value, tT = $('aTimeTo').value, q = $('aSearch').value.trim().toLowerCase(), oC = $('aOnlyConf').checked;
+    const okBase = r => (!sP || String(r.project||'').trim() === sP) && (!oC || rowHasConf(r));
+    const okTxt = r => !q || [r.name, r.username, r.project, r.task_link, r.notes].join(' ').toLowerCase().includes(q);
+    aCompTasks = taskRows.filter(r => okBase(r) && (!sU || nk(r.username) === sU) && matchTime(r.start_time, tF, tT) && okTxt(r));
+    aFiltTasks = sN ? aCompTasks.filter(r => rowKey(r) === sN) : aCompTasks;
+    const compU = taskRows.filter(r => okBase(r) && (!sN || rowKey(r) === sN) && matchTime(r.start_time, tF, tT) && okTxt(r));
+    if (!keepPage) aPage = 1;
+    aPage = Math.min(aPage, Math.max(1, Math.ceil(aFiltTasks.length / LOG_SZ)));
+
+    const mNU = dedupeNU(metricsRows).filter(r => okBase(r) && okTxt(r));
+    const mAcc = dedupeAcc(metricsRows).filter(r => okBase(r) && (!sN || rowKey(r) === sN) && (!sU || nk(r.username) === sU) && okTxt(r));
+
+    const nm = new Map();
+    const gN = (k, label) => { if (!nm.has(k)) nm.set(k, { key:k, name:label||k, users:new Set(), count:0, totalSec:0, pgSum:0, pgCnt:0, billSec:0, ssTasks:0, conf:false }); return nm.get(k); };
+    for (const r of aCompTasks) { const p = gN(rowKey(r), r.name||r.username); if (r.username) p.users.add(r.username); p.count++; p.totalSec += parseSec(r.duration); if (r.page_seconds != null && r.page_seconds !== '' && isFinite(Number(r.page_seconds))) { p.pgSum += Number(r.page_seconds); p.pgCnt++; } if (rowHasConf(r)) p.conf = true; }
+    for (const r of mNU) if (!sU || nk(r.username) === sU) { const p = gN(rowKey(r), r.name||r.username); if (r.username) p.users.add(r.username); p.billSec += Number(r.billable_seconds)||0; p.ssTasks += Number(r.tasks_submitted)||0; if (rowHasConf(r)) p.conf = true; }
+    aNameStats = [...nm.values()].map(p => ({ ...p, avgSec:p.count?p.totalSec/p.count:0, avgPage:p.pgCnt?p.pgSum/p.pgCnt:null, uTxt:[...p.users].sort().join(', ') }));
+
+    const um = new Map();
+    const gU = (k, label) => { if (!um.has(k)) um.set(k, { key:k, username:label||k, names:new Set(), count:0, totalSec:0, billSec:0, ssTasks:0, conf:false }); return um.get(k); };
+    for (const r of compU) { const u = gU(nk(r.username)||'blank', r.username||'(blank)'); if (r.name) u.names.add(r.name); u.count++; u.totalSec += parseSec(r.duration); if (rowHasConf(r)) u.conf = true; }
+    for (const r of dedupeAcc(metricsRows).filter(r => okBase(r) && (!sN || rowKey(r) === sN) && okTxt(r))) { const u = gU(nk(r.username)||'blank', r.username||'(blank)'); if (r.name) u.names.add(r.name); u.billSec += Number(r.billable_seconds)||0; u.ssTasks += Number(r.tasks_submitted)||0; if (rowHasConf(r)) u.conf = true; }
+    aUserStats = [...um.values()].map(u => ({ ...u, nTxt:[...u.names].sort().join(', ') })).sort((a,b) => b.count - a.count || b.billSec - a.billSec);
+
+    const dm = new Map();
+    const gD = d => { if (!dm.has(d)) dm.set(d, { date:d, names:new Set(), count:0, totalSec:0, billSec:0, ssTasks:0 }); return dm.get(d); };
+    for (const r of aFiltTasks) { const d = gD(r.work_date||'Unknown'); d.names.add(rowKey(r)); d.count++; d.totalSec += parseSec(r.duration); }
+    for (const r of mAcc) { const d = gD(r.work_date||'Unknown'); d.names.add(rowKey(r)); d.billSec += Number(r.billable_seconds)||0; d.ssTasks += Number(r.tasks_submitted)||0; }
+    aDateStats = [...dm.values()].sort((a,b) => b.date.localeCompare(a.date));
+
+    // Banner & KPIs
+    const hasF = sN || sU || oC;
+    $('aBanner').classList.toggle('hide', !hasF);
+    if (hasF) $('aBannerTxt').textContent = `Active focus: ${[sN?'User = '+($('aName').selectedOptions[0]?.text||sN):'', sU?'Username = '+($('aUser').selectedOptions[0]?.text||sU):'', oC?'Warnings only':''].filter(Boolean).join(' · ')}`;
+    let tSec=0, pgS=0, pgC=0; for (const r of aFiltTasks) { tSec += parseSec(r.duration); if (r.page_seconds != null && r.page_seconds !== '' && isFinite(Number(r.page_seconds))) { pgS += Number(r.page_seconds); pgC++; } }
+    const totBill = mAcc.reduce((s,r)=>s+(Number(r.billable_seconds)||0),0), totSS = mAcc.reduce((s,r)=>s+(Number(r.tasks_submitted)||0),0);
+    $('kTasks').textContent = aFiltTasks.length.toLocaleString();
+    $('kTasksSub').textContent = `${$('aDateFrom').value} → ${$('aDateTo').value}`;
+    $('kNames').textContent = new Set(aFiltTasks.map(rowKey)).size;
+    $('kTime').textContent = fmtDur(tSec);
+    $('kAvg').textContent = fmtDur(aFiltTasks.length ? tSec / aFiltTasks.length : 0);
+    $('kPage').textContent = pgC ? `Avg page: ${Math.round(pgS/pgC)}s` : '';
+    $('kBill').textContent = fmtDur(totBill); $('kBillSub').textContent = `${totSS.toLocaleString()} Starshot tasks`;
+    $('kConf').textContent = conflicts.items.length; $('kConf').classList.toggle('bad', conflicts.items.length > 0);
+
+    if (advMode) renderAdvCharts();
+    renderAdvTables();
+  }
+
+  function hBar(id, wrapId, items, valFn, tickFn, tipFn, clickFn) {
+    if (advCharts[id]) { advCharts[id].destroy(); delete advCharts[id]; }
+    $(wrapId).style.height = Math.max(210, items.length * 26 + 26) + 'px';
+    const sel = $('aName').value;
+    advCharts[id] = new Chart($(id), {
+      type:'bar', data:{ labels:items.map(x=>x.lbl), datasets:[{ data:items.map(valFn), backgroundColor:items.map(x=>!sel?'#4f46e5':(x.key===sel?'#d97706':'#c7d2fe')), borderRadius:4, maxBarThickness:20 }] },
+      options:{ indexAxis:'y', responsive:true, maintainAspectRatio:false, animation:{duration:150},
+        onClick:(_,el)=>{ if(el.length&&clickFn) clickFn(items[el[0].index].key); },
+        plugins:{ legend:{display:false}, tooltip:{callbacks:{label:c=>tipFn(items[c.dataIndex])}} },
+        scales:{ x:{beginAtZero:true, ticks:{callback:tickFn,font:{size:10}}, grid:{color:'#f1f5f9'}}, y:{ticks:{font:{size:11}}, grid:{display:false}} }
       }
     });
   }
+  function renderAdvCharts() {
+    const pick = k => { $('aName').value = ($('aName').value === k ? '' : k); applyAdv(); };
+    const byT = [...aNameStats].sort((a,b)=>b.count-a.count).map(p=>({...p,lbl:p.name}));
+    hBar('cTasks','cTasksWrap',byT,p=>p.count,v=>Number.isInteger(v)?v:'',p=>`${p.count} tasks · ${fmtDur(p.totalSec)}`,pick);
+    const byS = [...aNameStats].sort((a,b)=>b.totalSec-a.totalSec).map(p=>({...p,lbl:p.name}));
+    hBar('cTime','cTimeWrap',byS,p=>+(p.totalSec/60).toFixed(2),v=>v+'m',p=>`${fmtDur(p.totalSec)} · ${p.count} tasks`,pick);
+    const byA = [...aNameStats].sort((a,b)=>b.avgSec-a.avgSec).map(p=>({...p,lbl:p.name}));
+    hBar('cAvg','cAvgWrap',byA,p=>+(p.avgSec/60).toFixed(2),v=>v+'m',p=>`Avg ${fmtDur(p.avgSec)} / task`,pick);
 
-  function buildCompareGraph() {
-    const wantBillable = $('cmpBillable').checked;
-    const wantTasks = $('cmpTasks').checked;
-    const wantExt = $('cmpExt').checked;
-    if (!wantBillable && !wantTasks && !wantExt) {
-      showNotice('Check at least one data type (Billable Hours, Tasks Completed, or Extension Tasks) before clicking Generate Graph.');
-      return;
-    }
-    const selPeople = people.filter(p => checkedKeys.has(p.key));
-    if (!selPeople.length) return;
+    const hrs = new Array(24).fill(0);
+    for (const r of aFiltTasks) { const m = String(r.start_time||'').match(/^(\d{2}):/); if (m) hrs[+m[1]]++; }
+    if (advCharts.cHour) advCharts.cHour.destroy();
+    advCharts.cHour = new Chart($('cHour'), { type:'bar', data:{labels:hrs.map((_,i)=>p2(i)),datasets:[{data:hrs,backgroundColor:'#2563eb',borderRadius:3}]}, options:{responsive:true,maintainAspectRatio:false,animation:{duration:150},plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{beginAtZero:true,ticks:{precision:0},grid:{color:'#f1f5f9'}}}} });
 
-    const labels = selPeople.map(p => p.name);
-    const datasets = [];
-    if (wantBillable) {
-      datasets.push({
-        label: 'Billable Hours',
-        data: selPeople.map(p => +(p.billableSec / 3600).toFixed(2)),
-        backgroundColor: '#4f46e5',
-        borderRadius: 5,
-        yAxisID: 'yHours'
-      });
-    }
-    if (wantTasks) {
-      datasets.push({
-        label: 'Tasks Completed',
-        data: selPeople.map(p => p.tasksCompleted),
-        backgroundColor: '#16a34a',
-        borderRadius: 5,
-        yAxisID: 'yCount'
-      });
-    }
-    if (wantExt) {
-      datasets.push({
-        label: 'Extension Tasks',
-        data: selPeople.map(p => p.extTasks),
-        backgroundColor: '#d97706',
-        borderRadius: 5,
-        yAxisID: 'yCount'
-      });
-    }
+    const days = [...aDateStats].sort((a,b)=>a.date.localeCompare(b.date));
+    if (advCharts.cDay) advCharts.cDay.destroy();
+    advCharts.cDay = new Chart($('cDay'), { type:days.length<=2?'bar':'line', data:{labels:days.map(x=>x.date),datasets:[{data:days.map(x=>x.count),borderColor:'#4f46e5',backgroundColor:days.length<=2?'#4f46e5':'rgba(79,70,229,.12)',fill:days.length>2,tension:.25,pointRadius:3}]}, options:{responsive:true,maintainAspectRatio:false,animation:{duration:150},plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{beginAtZero:true,ticks:{precision:0},grid:{color:'#f1f5f9'}}}} });
 
-    const scales = { x: { grid: { display: false }, ticks: { font: { size: 11 } } } };
-    if (wantBillable) {
-      scales.yHours = {
-        position: 'left',
-        beginAtZero: true,
-        ticks: { callback: v => v + 'h', font: { size: 11 } },
-        grid: { color: '#f1f5f9' }
-      };
-    }
-    if (wantTasks || wantExt) {
-      scales.yCount = {
-        position: wantBillable ? 'right' : 'left',
-        beginAtZero: true,
-        ticks: { precision: 0, font: { size: 11 } },
-        grid: { display: !wantBillable, color: '#f1f5f9' }
-      };
-    }
-
-    $('compareTitle').textContent = `Comparison (${selPeople.length} selected · ${$('fDateFrom').value} to ${$('fDateTo').value})`;
-    $('compareModal').classList.remove('hide');
-    if (compareChartInst) compareChartInst.destroy();
-    compareChartInst = new Chart($('compareChart'), {
-      type: 'bar',
-      data: { labels, datasets },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12 } } },
-        scales
-      }
-    });
+    const pm = new Map(); for (const r of aFiltTasks) { const k = String(r.project||'(blank)').trim()||'(blank)'; pm.set(k, (pm.get(k)||0)+1); }
+    const pItems = [...pm.entries()].sort((a,b)=>b[1]-a[1]).map(([lbl,v])=>({key:lbl,lbl,v}));
+    hBar('cProj','cProjWrap',pItems,x=>x.v,v=>Number.isInteger(v)?v:'',x=>`${x.v} tasks`,null);
   }
 
-  // ---- Manage Team & Projects ----
+  function renderAdvTables() {
+    const selN = $('aName').value, selU = $('aUser').value;
+    const sorted = [...aNameStats].sort((a,b) => aSort==='name' ? a.name.localeCompare(b.name)*aDir : ((a[aSort]??-1)-(b[aSort]??-1))*aDir);
+    $('aNameBody').innerHTML = sorted.length ? sorted.map(p => `<tr class="clk ${p.key===selN?'sel':(p.conf?'bad-row':'')}" data-nk="${esc(p.key)}">
+      <td><b>${esc(p.name)}</b></td><td class="num">${esc(p.uTxt||'—')}</td><td class="num">${p.count}</td>
+      <td class="num">${fmtDur(p.totalSec)}</td><td class="num">${fmtDur(p.avgSec)}</td><td class="num">${p.avgPage!=null?Math.round(p.avgPage)+'s':'—'}</td>
+      <td class="num">${p.billSec?fmtDur(p.billSec):'—'}</td><td class="num">${p.ssTasks||'—'}</td>
+      <td>${p.conf?'<span class="tag bad">Conflict</span>':'—'}</td>
+      <td><button type="button" class="mini" data-expn="${esc(p.key)}">CSV</button></td></tr>`).join('') : '<tr><td colspan="10" class="empty">No data.</td></tr>';
+
+    $('aUserBody').innerHTML = aUserStats.length ? aUserStats.map(u => `<tr class="clk ${u.key===selU?'sel':(u.conf?'bad-row':'')}" data-uk="${esc(u.key)}">
+      <td class="num"><b>${esc(u.username)}</b></td><td>${esc(u.nTxt||'—')}</td><td class="num">${u.count}</td>
+      <td class="num">${fmtDur(u.totalSec)}</td><td class="num">${u.billSec?fmtDur(u.billSec):'—'}</td><td class="num">${u.ssTasks||'—'}</td>
+      <td>${u.conf?'<span class="tag bad">Conflict</span>':'—'}</td>
+      <td><button type="button" class="mini" data-expu="${esc(u.key)}">CSV</button></td></tr>`).join('') : '<tr><td colspan="8" class="empty">No data.</td></tr>';
+
+    $('aDateBody').innerHTML = aDateStats.length ? aDateStats.map(d => `<tr class="clk" data-dt="${esc(d.date)}">
+      <td class="num">${esc(d.date)}</td><td class="num">${d.names.size}</td><td class="num">${d.count}</td><td class="num">${fmtDur(d.totalSec)}</td>
+      <td class="num">${d.billSec?fmtDur(d.billSec):'—'}</td><td class="num">${d.ssTasks||'—'}</td>
+      <td><button type="button" class="mini" data-expd="${esc(d.date)}">CSV</button></td></tr>`).join('') : '<tr><td colspan="7" class="empty">No data.</td></tr>';
+
+    const tot = aFiltTasks.length, maxP = Math.max(1, Math.ceil(tot / LOG_SZ)), st = (aPage - 1) * LOG_SZ, sl = aFiltTasks.slice(st, st + LOG_SZ);
+    $('aLogCount').textContent = `(${tot.toLocaleString()})`;
+    $('aPageInfo').textContent = tot ? `${st+1}–${st+sl.length} of ${tot.toLocaleString()}` : '';
+    $('aPageLbl').textContent = `Page ${aPage} of ${maxP}`;
+    $('aPrev').disabled = aPage <= 1; $('aNext').disabled = aPage >= maxP;
+    $('aLogBody').innerHTML = sl.length ? sl.map(r => {
+      const l = String(r.task_link||''), link = /^https?:\/\//i.test(l) ? `<a href="${esc(l)}" target="_blank" rel="noopener">Link</a>` : esc(l);
+      return `<tr class="${rowHasConf(r)?'bad-row':''}"><td class="num">${esc(r.work_date)}</td><td>${esc(r.name)}</td><td class="num">${esc(r.username)}</td><td>${esc(r.project)}</td><td>${link}</td><td class="num">${esc(r.start_time)}</td><td class="num">${esc(r.end_time)}</td><td class="num"><b>${esc(r.duration)}</b></td><td class="num">${r.page_seconds??''}</td><td class="notes">${esc(r.notes)}</td></tr>`;
+    }).join('') : '<tr><td colspan="10" class="empty">No tasks match filters.</td></tr>';
+  }
+
+  function setMode(on) {
+    advMode = on; $('advToggle').checked = on;
+    $('normalView').classList.toggle('hide', on); $('advView').classList.toggle('hide', !on);
+    renderConflictBanner();
+    if (on) renderAdvCharts();
+  }
+
+  // ---- Manage Team ----
   function renderManageLists() {
-    $('manageEmpList').innerHTML = employees.length
-      ? employees.map(e => `
-          <div class="manage-row">
-            <div>
-              <b>${escHtml(e.name)}</b>
-              <span class="muted"> · ${escHtml(e.username)} · ${escHtml(e.project)}</span>
-            </div>
-            <div class="manage-actions">
-              <button type="button" data-edit-emp="${e.id}">Edit</button>
-              <button type="button" data-del-emp="${e.id}" style="color:var(--danger);">Remove</button>
-            </div>
-          </div>`).join('')
-      : '<div class="empty-state" style="padding:18px;">No employees added yet.</div>';
-
-    $('manageProjList').innerHTML = projects.length
-      ? projects.map(pr => `
-          <div class="manage-row">
-            <b>${escHtml(pr.name)}</b>
-            <div class="manage-actions">
-              <button type="button" data-del-proj="${pr.id}" style="color:var(--danger);">Remove</button>
-            </div>
-          </div>`).join('')
-      : '<div class="empty-state" style="padding:18px;">No projects added yet.</div>';
+    $('empMgrList').innerHTML = employees.length ? employees.map(e => `<div class="m-row"><div><b>${esc(e.name)}</b> <span class="muted">· ${esc(e.username)} · ${esc(e.project)}</span></div><div class="grp"><button type="button" class="mini" data-ee="${e.id}">Edit</button><button type="button" class="mini" data-de="${e.id}" style="color:var(--red)">Remove</button></div></div>`).join('') : '<div class="empty">No employees yet.</div>';
+    $('projMgrList').innerHTML = projects.length ? projects.map(p => `<div class="m-row"><b>${esc(p.name)}</b><button type="button" class="mini" data-dp="${p.id}" style="color:var(--red)">Remove</button></div>`).join('') : '<div class="empty">No projects yet.</div>';
   }
+  function resetEmp() { $('empId').value=''; $('empName').value=''; $('empUser').value=''; $('empRole').value=''; $('empSave').textContent='Add Employee'; $('empCancel').classList.add('hide'); $('empErr').textContent=''; }
+  function openMgr(pref) { resetEmp(); $('projErr').textContent=''; $('mgrModal').classList.remove('hide'); if(pref){ $('empName').value=pref.name||''; $('empUser').value=pref.users?.[0]||''; $('empRole').value=pref.role||''; } }
 
-  function resetEmpForm() {
-    $('empEditId').value = '';
-    $('empName').value = '';
-    $('empUser').value = '';
-    $('empRole').value = '';
-    $('empSaveBtn').textContent = 'Add Employee';
-    $('empCancelEditBtn').classList.add('hide');
-    $('empErr').textContent = '';
-  }
-
-  function openManageModal(prefill) {
-    resetEmpForm();
-    $('projErr').textContent = '';
-    switchTab('emp');
-    if (prefill) {
-      $('empName').value = prefill.name || '';
-      $('empUser').value = prefill.username || '';
-      $('empRole').value = prefill.role || '';
-      if (prefill.project && [...$('empProj').options].some(o => o.value === prefill.project)) {
-        $('empProj').value = prefill.project;
-      }
-    }
-    $('manageModal').classList.remove('hide');
-  }
-
-  function switchTab(name) {
-    $('tabEmp').classList.toggle('active', name === 'emp');
-    $('tabProj').classList.toggle('active', name === 'proj');
-    $('paneEmp').classList.toggle('hide', name !== 'emp');
-    $('paneProj').classList.toggle('hide', name !== 'proj');
-  }
-
-  // ---- Events ----
   function bindEvents() {
-    if (bound) return;
-    bound = true;
-
-    document.querySelectorAll('.chip[data-range]').forEach(btn => {
-      btn.onclick = () => applyDatePreset(btn.dataset.range);
+    if (bound) return; bound = true;
+    $('advToggle').onchange = () => setMode($('advToggle').checked);
+    document.querySelectorAll('.chip[data-range]').forEach(b => b.onclick = () => applyPreset(b.dataset.range));
+    document.querySelectorAll('.chip[data-quick]').forEach(b => b.onclick = () => {
+      const m = b.dataset.quick; $('fMinHours').value = (m==='6h'||m==='both')?'6':''; $('fMinTasks').value = (m==='150t'||m==='both')?'150':'';
+      setQuickChip(m); applyNormal();
     });
-
-    document.querySelectorAll('.chip[data-quick]').forEach(btn => {
-      btn.onclick = () => {
-        const mode = btn.dataset.quick;
-        if (mode === 'all') { $('fMinHours').value = ''; $('fMinTasks').value = ''; }
-        else if (mode === '6h') { $('fMinHours').value = '6'; $('fMinTasks').value = ''; }
-        else if (mode === '150t') { $('fMinHours').value = ''; $('fMinTasks').value = '150'; }
-        else if (mode === 'both') { $('fMinHours').value = '6'; $('fMinTasks').value = '150'; }
-        setActiveQuickChip(mode);
-        applyFilters();
-      };
-    });
-
-    $('fDateFrom').onchange = () => { setActiveRangeChip(''); loadData(); };
-    $('fDateTo').onchange = () => { setActiveRangeChip(''); loadData(); };
-    $('fProject').onchange = applyFilters;
-    $('fSearch').oninput = applyFilters;
-    $('fMinHours').oninput = () => { setActiveQuickChip(''); applyFilters(); };
-    $('fMinTasks').oninput = () => { setActiveQuickChip(''); applyFilters(); };
-    $('refreshBtn').onclick = loadData;
+    const onDt = (f, t) => { syncDates(f, t); setRangeChips(''); loadData(); };
+    $('fDateFrom').onchange = () => onDt($('fDateFrom').value, $('fDateTo').value);
+    $('fDateTo').onchange = () => onDt($('fDateFrom').value, $('fDateTo').value);
+    $('aDateFrom').onchange = () => onDt($('aDateFrom').value, $('aDateTo').value);
+    $('aDateTo').onchange = () => onDt($('aDateFrom').value, $('aDateTo').value);
+    $('fProject').onchange = $('fSearch').oninput = applyNormal;
+    $('fMinHours').oninput = $('fMinTasks').oninput = () => { setQuickChip(''); applyNormal(); };
+    $('refreshBtn').onclick = $('aRefreshBtn').onclick = () => loadData(true);
 
     $('empList').onclick = e => {
-      const chk = e.target.closest('input.emp-check');
-      if (chk) {
-        const k = chk.dataset.chk;
-        if (chk.checked) checkedKeys.add(k); else checkedKeys.delete(k);
-        renderCompareBar();
-        return;
-      }
-      const row = e.target.closest('.emp-row');
-      if (!row) return;
-      activeKey = row.dataset.key;
-      hidePersonGraph();
-      renderEmpList($('fMinHours').value.trim() !== '' || $('fMinTasks').value.trim() !== '');
-      renderDetail();
+      const chk = e.target.closest('input.emp-chk');
+      if (chk) { chk.checked ? checked.add(chk.dataset.chk) : checked.delete(chk.dataset.chk); renderCmpBar(); return; }
+      const row = e.target.closest('.emp-row'); if (!row) return;
+      activeKey = row.dataset.k; hidePChart(); applyNormal();
+    };
+    $('dAddBtn').onclick = () => { const p = people.find(x => x.key === activeKey); if (p) openMgr(p); };
+    $('pGraphBtn').onclick = showPersonGraph; $('pChartHide').onclick = hidePChart;
+    $('pHistBtn').onclick = () => openHistory('person'); $('cmpHistBtn').onclick = () => openHistory('compare');
+    $('clearSelBtn').onclick = () => { checked.clear(); applyNormal(); };
+    $('cmpGraphBtn').onclick = () => {
+      const opts = { bill:$('cmpBillable').checked, task:$('cmpTasks').checked, ext:$('cmpExt').checked };
+      const sel = people.filter(p => checked.has(p.key)); if (!sel.length || (!opts.bill&&!opts.task&&!opts.ext)) return;
+      $('cmpTitle').textContent = `Comparison (${sel.length} selected)`; $('cmpModal').classList.remove('hide');
+      cmpChartInst = buildMultiChart('cmpChart', cmpChartInst, sel, opts);
+    };
+    $('cmpClose').onclick = () => $('cmpModal').classList.add('hide');
+
+    $('histGraphBtn').onclick = () => {
+      if (!histState) return;
+      const o = histState.mode === 'person'
+        ? { bill:$('pOptBill').checked, task:$('pOptTask').checked, ext:$('pOptExt').checked }
+        : { bill:$('cmpBillable').checked, task:$('cmpTasks').checked, ext:$('cmpExt').checked };
+      if (!o.bill && !o.task && !o.ext) { o.bill = o.task = o.ext = true; }
+      $('histChartBox').classList.remove('hide');
+      histChartInst = histState.mode === 'person'
+        ? buildTimeChart('histChart', histChartInst, histState.d.labels, histState.dm, o)
+        : buildMultiChart('histChart', histChartInst, histState.items, o);
+    };
+    $('histChartHide').onclick = hideHistChart;
+    $('histClose').onclick = () => $('histModal').classList.add('hide');
+    $('histExpBtn').onclick = () => {
+      if (!histState) return;
+      if (histState.mode === 'person') dlCsv(`History_7d_${safeF(histState.p.name)}.csv`, ['Date','Name','Usernames','Billable','Tasks Completed','Ext Tasks','Ext Time','Conflict'], histState.rows.map(r=>[r.date,histState.p.name,r.uTxt,fmtDur(r.billSec),r.ssTasks,r.extTasks,fmtDur(r.extSec),r.conf?'YES':'']));
+      else dlCsv(`History_7d_Selected.csv`, ['Name','Usernames','Billable','Tasks Completed','Ext Tasks','Ext Time','Conflict'], histState.items.map(r=>[r.name,r.uTxt,fmtDur(r.billSec),r.ssTasks,r.extTasks,fmtDur(r.extSec),r.conf?'YES':'']));
     };
 
-    $('dAddRosterBtn').onclick = () => {
-      const p = people.find(x => x.key === activeKey);
-      if (p) openManageModal(p);
+    // Advanced filters & exports
+    ['aTimeFrom','aTimeTo','aName','aUser','aProject','aOnlyConf'].forEach(id => $(id).onchange = () => applyAdv());
+    $('aSearch').oninput = () => { clearTimeout(sTimer); sTimer = setTimeout(() => applyAdv(), 200); };
+    $('aClearNameBtn').onclick = () => { $('aName').value=''; $('aUser').value=''; $('aOnlyConf').checked=false; applyAdv(); };
+    $('aResetBtn').onclick = () => { ['aTimeFrom','aTimeTo','aName','aUser','aProject','aSearch'].forEach(id=>$(id).value=''); $('aOnlyConf').checked=false; applyPreset('today'); };
+    $('liveToggle').onchange = () => { const on = $('liveToggle').checked; $('liveDot').classList.toggle('off', !on); $('liveLbl').textContent = on ? 'Live' : 'Paused'; };
+    $('aPrev').onclick = () => { if (aPage > 1) { aPage--; renderAdvTables(); } };
+    $('aNext').onclick = () => { if (aPage < Math.ceil(aFiltTasks.length/LOG_SZ)) { aPage++; renderAdvTables(); } };
+
+    $('aNameHead').onclick = e => { const th = e.target.closest('th[data-sort]'); if (!th) return; const c = th.dataset.sort; if (aSort===c) aDir*=-1; else { aSort=c; aDir=c==='name'?1:-1; } renderAdvTables(); };
+    $('aNameBody').onclick = e => {
+      const b = e.target.closest('button[data-expn]'); if (b) { e.stopPropagation(); exportTasks(aCompTasks.filter(r=>rowKey(r)===b.dataset.expn), b.dataset.expn); return; }
+      const tr = e.target.closest('tr[data-nk]'); if (tr) { $('aName').value = ($('aName').value===tr.dataset.nk?'':tr.dataset.nk); applyAdv(); }
+    };
+    $('aUserBody').onclick = e => {
+      const b = e.target.closest('button[data-expu]'); if (b) { e.stopPropagation(); exportTasks(taskRows.filter(r=>nk(r.username)===b.dataset.expu), b.dataset.expu); return; }
+      const tr = e.target.closest('tr[data-uk]'); if (tr) { $('aUser').value = ($('aUser').value===tr.dataset.uk?'':tr.dataset.uk); applyAdv(); }
+    };
+    $('aDateBody').onclick = e => {
+      const b = e.target.closest('button[data-expd]'); if (b) { e.stopPropagation(); exportTasks(aFiltTasks.filter(r=>r.work_date===b.dataset.expd), b.dataset.expd); return; }
+      const tr = e.target.closest('tr[data-dt]'); if (tr) onDt(tr.dataset.dt, tr.dataset.dt);
     };
 
-    $('personGraphBtn').onclick = buildPersonGraph;
-    $('hidePersonGraphBtn').onclick = hidePersonGraph;
+    const tag = () => `${$('aDateFrom').value}_to_${$('aDateTo').value}`;
+    $('expTasksBtn').onclick = () => exportTasks(aFiltTasks, 'Filtered');
+    $('expByNameBtn').onclick = () => dlCsv(`By_User_${tag()}.csv`, ['Name','Usernames','Ext Tasks','Ext Time','Avg Task','Avg Page s','Billable','Starshot Tasks','Conflict'], aNameStats.map(p=>[p.name,p.uTxt,p.count,fmtDur(p.totalSec),fmtDur(p.avgSec),p.avgPage!=null?Math.round(p.avgPage):'',fmtDur(p.billSec),p.ssTasks,p.conf?'YES':'']));
+    $('expByUserBtn').onclick = () => dlCsv(`By_Username_${tag()}.csv`, ['Username','Names','Ext Tasks','Ext Time','Billable','Starshot Tasks','Conflict'], aUserStats.map(u=>[u.username,u.nTxt,u.count,fmtDur(u.totalSec),fmtDur(u.billSec),u.ssTasks,u.conf?'YES':'']));
+    $('expByDateBtn').onclick = () => dlCsv(`By_Date_${tag()}.csv`, ['Date','Names','Ext Tasks','Ext Time','Billable','Starshot Tasks'], aDateStats.map(d=>[d.date,d.names.size,d.count,fmtDur(d.totalSec),fmtDur(d.billSec),d.ssTasks]));
+    $('expNameDateBtn').onclick = () => {
+      const pm = new Map();
+      for (const r of aFiltTasks) { const k = `${r.work_date}|${nk(r.name)}|${nk(r.username)}`; if (!pm.has(k)) pm.set(k,{d:r.work_date,n:r.name,u:r.username,cnt:0,sec:0}); const x=pm.get(k); x.cnt++; x.sec+=parseSec(r.duration); }
+      dlCsv(`User_x_Date_${tag()}.csv`, ['Date','Name','Username','Ext Tasks','Ext Time'], [...pm.values()].map(x=>[x.d,x.n,x.u,x.cnt,fmtDur(x.sec)]));
+    };
 
-    $('generateCompareBtn').onclick = buildCompareGraph;
-    $('clearSelBtn').onclick = () => { checkedKeys.clear(); applyFilters(); };
-    $('closeCompareBtn').onclick = () => $('compareModal').classList.add('hide');
-
-    $('manageBtn').onclick = () => openManageModal();
-    $('closeManageBtn').onclick = () => $('manageModal').classList.add('hide');
-    $('tabEmp').onclick = () => switchTab('emp');
-    $('tabProj').onclick = () => switchTab('proj');
-    $('empCancelEditBtn').onclick = resetEmpForm;
-
+    // Manage Team & Modals
+    $('manageBtn').onclick = () => openMgr(); $('mgrClose').onclick = () => $('mgrModal').classList.add('hide');
+    $('tabEmp').onclick = () => { $('tabEmp').classList.add('active'); $('tabProj').classList.remove('active'); $('paneEmp').classList.remove('hide'); $('paneProj').classList.add('hide'); };
+    $('tabProj').onclick = () => { $('tabProj').classList.add('active'); $('tabEmp').classList.remove('active'); $('paneProj').classList.remove('hide'); $('paneEmp').classList.add('hide'); };
+    $('empCancel').onclick = resetEmp;
     $('empForm').onsubmit = async e => {
-      e.preventDefault();
-      $('empErr').textContent = '';
-      const id = $('empEditId').value;
-      const payload = {
-        name: $('empName').value.trim(),
-        username: $('empUser').value.trim(),
-        project: $('empProj').value || 'soundwave human caption',
-        role: $('empRole').value.trim() || 'Junior Data Analyst, Data & Analytics',
-        updated_at: new Date().toISOString()
-      };
-      if (!payload.name || !payload.username) {
-        $('empErr').textContent = 'Name and username are required.';
-        return;
-      }
-      const res = id
-        ? await sb.from('employees').update(payload).eq('id', Number(id))
-        : await sb.from('employees').insert(payload);
-      if (res.error) {
-        $('empErr').textContent = res.error.message;
-        return;
-      }
-      resetEmpForm();
-      await loadDirectory();
-      buildPeopleModel();
-      applyFilters();
+      e.preventDefault(); $('empErr').textContent = '';
+      const id = $('empId').value, pay = { name:$('empName').value.trim(), username:$('empUser').value.trim(), project:$('empProj').value||'soundwave human caption', role:$('empRole').value.trim()||'Junior Data Analyst, Data & Analytics', updated_at:new Date().toISOString() };
+      const res = id ? await sb.from('employees').update(pay).eq('id', +id) : await sb.from('employees').insert(pay);
+      if (res.error) { $('empErr').textContent = res.error.message; return; }
+      resetEmp(); await loadDirectory(); buildPeople(); applyNormal(); popAdvDropdowns(); applyAdv();
     };
+    $('empMgrList').onclick = e => {
+      const eb = e.target.closest('button[data-ee]'); if (eb) { const emp = employees.find(x=>String(x.id)===eb.dataset.ee); if (!emp) return; $('empId').value=emp.id; $('empName').value=emp.name; $('empUser').value=emp.username; $('empRole').value=emp.role||''; $('empProj').value=emp.project; $('empSave').textContent='Save Changes'; $('empCancel').classList.remove('hide'); return; }
+      const db = e.target.closest('button[data-de]'); if (db) { const emp = employees.find(x=>String(x.id)===db.dataset.de); if (!emp) return; confirmBox('Remove Employee', `Remove "${emp.name}" / "${emp.username}"? Historical logs remain.`, 'Remove', async()=>{ await sb.from('employees').delete().eq('id',emp.id); await loadDirectory(); buildPeople(); applyNormal(); }); }
+    };
+    $('projForm').onsubmit = async e => { e.preventDefault(); $('projErr').textContent=''; const n=$('newProj').value.trim(); if(!n) return; const {error}=await sb.from('projects').insert({name:n}); if(error){$('projErr').textContent=error.message;return;} $('newProj').value=''; await loadDirectory(); };
+    $('projMgrList').onclick = e => { const db = e.target.closest('button[data-dp]'); if (!db) return; const pr = projects.find(x=>String(x.id)===db.dataset.dp); if (!pr) return; confirmBox('Remove Project', `Remove "${pr.name}"?`, 'Remove', async()=>{ await sb.from('projects').delete().eq('id',pr.id); await loadDirectory(); }); };
 
-    $('manageEmpList').onclick = e => {
-      const editBtn = e.target.closest('button[data-edit-emp]');
-      if (editBtn) {
-        const emp = employees.find(x => String(x.id) === editBtn.dataset.editEmp);
-        if (!emp) return;
-        $('empEditId').value = emp.id;
-        $('empName').value = emp.name;
-        $('empUser').value = emp.username;
-        $('empRole').value = emp.role || '';
-        if ([...$('empProj').options].some(o => o.value === emp.project)) $('empProj').value = emp.project;
-        $('empSaveBtn').textContent = 'Save Changes';
-        $('empCancelEditBtn').classList.remove('hide');
-        return;
-      }
-      const delBtn = e.target.closest('button[data-del-emp]');
-      if (delBtn) {
-        const emp = employees.find(x => String(x.id) === delBtn.dataset.delEmp);
-        if (!emp) return;
-        askConfirm('Remove Employee', `Remove "${emp.name}" (${emp.username}) from selectable employees? Existing historical logs stay saved.`, 'Remove', async () => {
-          const { error } = await sb.from('employees').delete().eq('id', emp.id);
-          if (error) showNotice('Could not remove employee: ' + error.message);
-          await loadDirectory();
-          buildPeopleModel();
-          applyFilters();
-        });
-      }
-    };
-
-    $('projForm').onsubmit = async e => {
-      e.preventDefault();
-      $('projErr').textContent = '';
-      const name = $('newProjName').value.trim();
-      if (!name) return;
-      const { error } = await sb.from('projects').insert({ name });
-      if (error) { $('projErr').textContent = error.message; return; }
-      $('newProjName').value = '';
-      await loadDirectory();
-      syncProjectSelects();
-    };
-
-    $('manageProjList').onclick = e => {
-      const delBtn = e.target.closest('button[data-del-proj]');
-      if (!delBtn) return;
-      const pr = projects.find(x => String(x.id) === delBtn.dataset.delProj);
-      if (!pr) return;
-      askConfirm('Remove Project', `Remove "${pr.name}" from the project list?`, 'Remove', async () => {
-        const { error } = await sb.from('projects').delete().eq('id', pr.id);
-        if (error) showNotice('Could not remove project: ' + error.message);
-        await loadDirectory();
-        syncProjectSelects();
-      });
-    };
-
-    $('logoutBtn').onclick = () => {
-      askConfirm('Confirm Logout', 'Sign out of Task Monitor on this browser?', 'Logout', async () => {
-        await sb.auth.signOut();
-        location.reload();
-      });
-    };
-
-    $('confirmCancelBtn').onclick = closeConfirm;
-    $('confirmOkBtn').onclick = async () => {
-      const fn = confirmAction;
-      closeConfirm();
-      if (fn) await fn();
-    };
-    ['confirmModal', 'compareModal', 'manageModal'].forEach(id => {
-      $(id).onclick = e => { if (e.target === $(id)) $(id).classList.add('hide'); };
-    });
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') {
-        closeConfirm();
-        $('compareModal').classList.add('hide');
-        $('manageModal').classList.add('hide');
-      }
-    });
+    $('logoutBtn').onclick = () => confirmBox('Confirm Logout', 'Sign out of Task Monitor?', 'Logout', async()=>{ await sb.auth.signOut(); location.reload(); });
+    $('cfmCancel').onclick = () => { $('cfmModal').classList.add('hide'); cfmFn = null; };
+    $('cfmOk').onclick = async () => { const f = cfmFn; $('cfmModal').classList.add('hide'); cfmFn = null; if (f) await f(); };
+    ['histModal','cmpModal','mgrModal','cfmModal'].forEach(id => $(id).onclick = e => { if (e.target === $(id)) $(id).classList.add('hide'); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') ['histModal','cmpModal','mgrModal','cfmModal'].forEach(id=>$(id).classList.add('hide')); });
   }
 
-  async function initApp(session) {
+  function initApp(session) {
     bindEvents();
-    const user = session.user;
-    const rawName = (user.user_metadata && user.user_metadata.full_name) || (user.email ? user.email.split('@')[0] : 'Manager');
-    $('mgrName').textContent = rawName;
-    $('mgrRole').textContent = user.email || 'Manager';
-    $('mgrAvatar').textContent = rawName.trim().charAt(0).toUpperCase();
-
-    $('loginBox').classList.add('hide');
-    $('app').classList.remove('hide');
-    setActiveQuickChip('all');
-    applyDatePreset('today');
+    const u = session.user, nm = u.user_metadata?.full_name || (u.email ? u.email.split('@')[0] : 'Manager');
+    $('mgrName').textContent = nm; $('mgrRole').textContent = u.email || ''; $('mgrAvatar').textContent = nm.trim()[0].toUpperCase();
+    $('loginBox').classList.add('hide'); $('app').classList.remove('hide');
+    applyPreset('today');
+    if (!rtSub) {
+      rtSub = sb.channel('tm-live').on('postgres_changes', { event:'INSERT', schema:'public', table:'tasks' }, () => {
+        if (!$('liveToggle').checked || ($('fDateTo').value && $('fDateTo').value < ymd(new Date()))) return;
+        clearTimeout(rtTimer); rtTimer = setTimeout(() => loadData(true), 2000);
+      }).subscribe();
+    }
   }
-
   $('loginForm').onsubmit = async e => {
-    e.preventDefault();
-    $('loginErr').textContent = '';
-    const { data, error } = await sb.auth.signInWithPassword({ email: $('email').value, password: $('pass').value });
-    if (error) $('loginErr').textContent = error.message;
-    else initApp(data.session);
+    e.preventDefault(); $('loginErr').textContent = '';
+    const { data, error } = await sb.auth.signInWithPassword({ email:$('email').value, password:$('pass').value });
+    if (error) $('loginErr').textContent = error.message; else initApp(data.session);
   };
-
   sb.auth.getSession().then(({ data }) => { if (data.session) initApp(data.session); });
 </script>
 </body>
