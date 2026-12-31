@@ -151,7 +151,7 @@
     <header class="topbar">
       <div class="brand">Task Monitor</div>
       <div class="topbar-r">
-        <label class="mode-sw" title="Switch between clean Normal Mode and full v1 Analytics & CSV Export mode">
+        <label class="mode-sw" title="Switch between clean Normal Mode and full Analytics & CSV Export mode">
           <input id="advToggle" type="checkbox"><span class="sw-track"></span><span>Advanced Mode</span>
         </label>
         <button id="manageBtn" type="button">Manage Team</button>
@@ -348,7 +348,7 @@
     </main>
   </div>
 
-  <!-- History Modal (previous 7 days table -> click Graph to show graph) -->
+  <!-- History Modal -->
   <div id="histModal" class="modal-bg hide">
     <div class="modal wide">
       <div class="m-hd">
@@ -432,19 +432,49 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const p2 = n => String(n).padStart(2, '0');
   const ymd = d => d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  const hms = d => p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds());
   const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
   const nk = s => String(s || '').trim().toLowerCase();
   const safeF = s => String(s || 'all').replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '') || 'all';
   const rowKey = r => nk(r.name) || (nk(r.username) ? 'u:' + nk(r.username) : 'unknown');
-
-  function parseSec(dur) {
-    if (!dur) return 0;
-    const p = String(dur).trim().split(':').map(Number);
-    if (p.some(v => !isFinite(v))) return 0;
-    return p.length === 3 ? p[0]*3600 + p[1]*60 + p[2] : (p.length === 2 ? p[0]*60 + p[1] : 0);
-  }
   const fmtDur = sec => { const s = Math.round(Math.max(0, Number(sec)||0)); return p2(Math.floor(s/3600))+':'+p2(Math.floor((s%3600)/60))+':'+p2(s%60); };
   const fmtHM = sec => { const s = Math.round(Math.max(0, Number(sec)||0)), h = Math.floor(s/3600), m = Math.floor((s%3600)/60); return h ? `${h}h ${p2(m)}m` : `${m}m`; };
+
+  // Build UTC ISO bounds from local calendar dates (keeps Postgres B-tree indexes fast)
+  function dateBoundsIso(dFrom, dTo) {
+    const f = new Date((dFrom || ymd(new Date())) + 'T00:00:00');
+    const t = new Date((dTo || ymd(new Date())) + 'T00:00:00');
+    t.setDate(t.getDate() + 1);
+    return { fromIso: f.toISOString(), toIso: t.toISOString() };
+  }
+
+  // Derive date, start/end times, and duration on the fly from timestamptz
+  function hydrateTask(r) {
+    const sMs = r.started_at ? Date.parse(r.started_at) : NaN;
+    const eMs = r.ended_at ? Date.parse(r.ended_at) : NaN;
+    const sD = isFinite(sMs) ? new Date(sMs) : null;
+    const eD = isFinite(eMs) ? new Date(eMs) : null;
+    const durSec = (isFinite(sMs) && isFinite(eMs) && eMs >= sMs) ? Math.round((eMs - sMs) / 1000) : 0;
+    return {
+      ...r,
+      work_date: sD ? ymd(sD) : '',
+      start_time: sD ? hms(sD) : '',
+      end_time: eD ? hms(eD) : '',
+      durSec,
+      duration: fmtDur(durSec)
+    };
+  }
+
+  function hydrateMetric(r) {
+    const cMs = r.captured_at ? Date.parse(r.captured_at) : NaN;
+    const cD = isFinite(cMs) ? new Date(cMs) : null;
+    return {
+      ...r,
+      work_date: cD ? ymd(cD) : '',
+      billable_time: fmtDur(r.billable_seconds || 0)
+    };
+  }
+
   function matchTime(t, lo, hi) {
     if (!lo && !hi) return true;
     const s = String(t || '').trim().slice(0, 8);
@@ -477,14 +507,14 @@
     syncDates(a, b); setRangeChips(p); loadData();
   }
 
-  async function fetchPaged(tbl, cols, dFrom, dTo, fn) {
+  async function fetchPaged(tbl, cols, tsCol, fromIso, toIso, fn) {
     let out = [], off = 0, trunc = false;
     while (off < MAX_FETCH) {
       let q = sb.from(tbl).select(cols);
-      if (dFrom) q = q.gte('work_date', dFrom);
-      if (dTo) q = q.lte('work_date', dTo);
+      if (fromIso) q = q.gte(tsCol, fromIso);
+      if (toIso) q = q.lt(tsCol, toIso);
       if (fn) q = fn(q);
-      const { data, error } = await q.order('work_date', { ascending:false }).order('id', { ascending:false }).range(off, off + PAGE_FETCH - 1);
+      const { data, error } = await q.order(tsCol, { ascending:false }).order('id', { ascending:false }).range(off, off + PAGE_FETCH - 1);
       if (error) throw error;
       if (!data?.length) break;
       out = out.concat(data);
@@ -520,15 +550,16 @@
     let a = $('fDateFrom').value, b = $('fDateTo').value;
     if (a && b && a > b) [a, b] = [b, a];
     syncDates(a, b); notice('');
+    const { fromIso, toIso } = dateBoundsIso(a, b);
     const warns = [];
     try { await loadDirectory(); } catch (e) { warns.push('employees/projects error: ' + e.message); }
     try {
-      const mr = await fetchPaged('daily_metrics', 'id,captured_at,work_date,name,username,project,tasks_submitted,billable_time,billable_seconds', a, b);
-      metricsRows = mr.rows; if (mr.trunc) warns.push('daily_metrics capped at 20,000 rows.');
+      const mr = await fetchPaged('daily_metrics', 'id,captured_at,name,username,project,tasks_submitted,billable_seconds', 'captured_at', fromIso, toIso);
+      metricsRows = mr.rows.map(hydrateMetric); if (mr.trunc) warns.push('daily_metrics capped at 20,000 rows.');
     } catch (e) { metricsRows = []; warns.push('daily_metrics error: ' + e.message); }
     try {
-      const tr = await fetchPaged('tasks', 'id,work_date,name,username,project,task_link,notes,start_time,end_time,duration,page_seconds', a, b);
-      taskRows = tr.rows; if (tr.trunc) warns.push('tasks capped at 20,000 rows.');
+      const tr = await fetchPaged('tasks', 'id,started_at,ended_at,name,username,project,task_link,notes,page_seconds', 'started_at', fromIso, toIso);
+      taskRows = tr.rows.map(hydrateTask); if (tr.trunc) warns.push('tasks capped at 20,000 rows.');
     } catch (e) { taskRows = []; warns.push('tasks error: ' + e.message); }
     if (warns.length) notice(warns.join(' · '));
     $('aUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString();
@@ -604,7 +635,7 @@
     for (const r of taskRows) {
       const p = get(rowKey(r), r.name || r.username, null, r.project, null);
       if (r.username) p.users.add(String(r.username).trim());
-      p.extTasks++; p.extSec += parseSec(r.duration);
+      p.extTasks++; p.extSec += r.durSec || 0;
     }
     people = [...m.values()].map(p => ({ ...p, rawNames:[...p.rawNames], users:[...p.users].sort(), projs:[...p.projs].sort() }))
       .map(p => ({ ...p, conf:personConf(p) })).sort((a,b) => a.name.localeCompare(b.name));
@@ -678,21 +709,22 @@
     $('dNote').textContent = notes.join(' · ');
   }
 
-  // ---- 7-Day History & On-Demand Graphs ----
   async function fetch7Days(targets) {
     const dTo = $('fDateTo').value || ymd(new Date());
     const endDt = new Date(dTo + 'T00:00:00');
     const dFrom = ymd(addDays(endDt, -6));
+    const { fromIso, toIso } = dateBoundsIso(dFrom, dTo);
     const labels = []; for (let i = 6; i >= 0; i--) labels.push(ymd(addDays(endDt, -i)));
     const names = [...new Set(targets.flatMap(p => p.rawNames.length ? p.rawNames : [p.name]))];
     const fn = q => targets.some(p => p.key.startsWith('u:')) ? null : q.in('name', names);
     const [mRes, tRes] = await Promise.all([
-      fetchPaged('daily_metrics', 'id,captured_at,work_date,name,username,project,tasks_submitted,billable_seconds', dFrom, dTo, fn),
-      fetchPaged('tasks', 'id,work_date,name,username,project,duration', dFrom, dTo, fn)
+      fetchPaged('daily_metrics', 'id,captured_at,name,username,project,tasks_submitted,billable_seconds', 'captured_at', fromIso, toIso, fn),
+      fetchPaged('tasks', 'id,started_at,ended_at,name,username,project', 'started_at', fromIso, toIso, fn)
     ]);
-    const conf = detectConflicts(tRes.rows, mRes.rows);
+    const mHyd = mRes.rows.map(hydrateMetric), tHyd = tRes.rows.map(hydrateTask);
+    const conf = detectConflicts(tHyd, mHyd);
     const isC = r => (nk(r.name) && conf.nMap.has(nk(r.name))) || (nk(r.username) && conf.uMap.has(nk(r.username)));
-    return { dFrom, dTo, labels, mRows: dedupeNU(mRes.rows), tRows: tRes.rows, isC };
+    return { dFrom, dTo, labels, mRows: dedupeNU(mHyd), tRows: tHyd, isC };
   }
 
   function buildTimeChart(canvasId, prev, labels, dayMap, opts) {
@@ -753,7 +785,7 @@
         }
         for (const r of d.tRows) if (rowKey(r) === p.key && dm.has(r.work_date)) {
           const c = dm.get(r.work_date); if (r.username) c.users.add(String(r.username).trim());
-          c.extTasks++; c.extSec += parseSec(r.duration); if (d.isC(r)) c.conf = true;
+          c.extTasks++; c.extSec += r.durSec || 0; if (d.isC(r)) c.conf = true;
         }
         const rows = [...d.labels].reverse().map(dt => { const c = dm.get(dt); return { ...c, uTxt:[...c.users].sort().join(', ')||'—' }; });
         const tb = rows.reduce((s,r)=>s+r.billSec,0), ts = rows.reduce((s,r)=>s+r.ssTasks,0), te = rows.reduce((s,r)=>s+r.extTasks,0), tes = rows.reduce((s,r)=>s+r.extSec,0);
@@ -767,7 +799,7 @@
         const items = targets.map(p => {
           const users = new Set(); let billSec=0, ssTasks=0, extTasks=0, extSec=0, conf=false;
           for (const r of d.mRows) if (rowKey(r) === p.key) { if (r.username) users.add(r.username); billSec += Number(r.billable_seconds)||0; ssTasks += Number(r.tasks_submitted)||0; if (d.isC(r)) conf = true; }
-          for (const r of d.tRows) if (rowKey(r) === p.key) { if (r.username) users.add(r.username); extTasks++; extSec += parseSec(r.duration); if (d.isC(r)) conf = true; }
+          for (const r of d.tRows) if (rowKey(r) === p.key) { if (r.username) users.add(r.username); extTasks++; extSec += r.durSec || 0; if (d.isC(r)) conf = true; }
           return { name:p.name, uTxt:[...users].sort().join(', ')||'—', billSec, ssTasks, extTasks, extSec, conf };
         });
         const tb = items.reduce((s,r)=>s+r.billSec,0), ts = items.reduce((s,r)=>s+r.ssTasks,0), te = items.reduce((s,r)=>s+r.extTasks,0), tes = items.reduce((s,r)=>s+r.extSec,0);
@@ -783,7 +815,6 @@
     btn.disabled = false;
   }
 
-  // ---- ADVANCED MODE ----
   function popAdvDropdowns() {
     const cN = $('aName').value, cU = $('aUser').value, cP = $('aProject').value;
     const ns = new Map(), us = new Map(), ps = new Set(projects.map(x => x.name));
@@ -811,27 +842,26 @@
 
     const nm = new Map();
     const gN = (k, label) => { if (!nm.has(k)) nm.set(k, { key:k, name:label||k, users:new Set(), count:0, totalSec:0, pgSum:0, pgCnt:0, billSec:0, ssTasks:0, conf:false }); return nm.get(k); };
-    for (const r of aCompTasks) { const p = gN(rowKey(r), r.name||r.username); if (r.username) p.users.add(r.username); p.count++; p.totalSec += parseSec(r.duration); if (r.page_seconds != null && r.page_seconds !== '' && isFinite(Number(r.page_seconds))) { p.pgSum += Number(r.page_seconds); p.pgCnt++; } if (rowHasConf(r)) p.conf = true; }
+    for (const r of aCompTasks) { const p = gN(rowKey(r), r.name||r.username); if (r.username) p.users.add(r.username); p.count++; p.totalSec += r.durSec || 0; if (r.page_seconds != null && r.page_seconds !== '' && isFinite(Number(r.page_seconds))) { p.pgSum += Number(r.page_seconds); p.pgCnt++; } if (rowHasConf(r)) p.conf = true; }
     for (const r of mNU) if (!sU || nk(r.username) === sU) { const p = gN(rowKey(r), r.name||r.username); if (r.username) p.users.add(r.username); p.billSec += Number(r.billable_seconds)||0; p.ssTasks += Number(r.tasks_submitted)||0; if (rowHasConf(r)) p.conf = true; }
     aNameStats = [...nm.values()].map(p => ({ ...p, avgSec:p.count?p.totalSec/p.count:0, avgPage:p.pgCnt?p.pgSum/p.pgCnt:null, uTxt:[...p.users].sort().join(', ') }));
 
     const um = new Map();
     const gU = (k, label) => { if (!um.has(k)) um.set(k, { key:k, username:label||k, names:new Set(), count:0, totalSec:0, billSec:0, ssTasks:0, conf:false }); return um.get(k); };
-    for (const r of compU) { const u = gU(nk(r.username)||'blank', r.username||'(blank)'); if (r.name) u.names.add(r.name); u.count++; u.totalSec += parseSec(r.duration); if (rowHasConf(r)) u.conf = true; }
+    for (const r of compU) { const u = gU(nk(r.username)||'blank', r.username||'(blank)'); if (r.name) u.names.add(r.name); u.count++; u.totalSec += r.durSec || 0; if (rowHasConf(r)) u.conf = true; }
     for (const r of dedupeAcc(metricsRows).filter(r => okBase(r) && (!sN || rowKey(r) === sN) && okTxt(r))) { const u = gU(nk(r.username)||'blank', r.username||'(blank)'); if (r.name) u.names.add(r.name); u.billSec += Number(r.billable_seconds)||0; u.ssTasks += Number(r.tasks_submitted)||0; if (rowHasConf(r)) u.conf = true; }
     aUserStats = [...um.values()].map(u => ({ ...u, nTxt:[...u.names].sort().join(', ') })).sort((a,b) => b.count - a.count || b.billSec - a.billSec);
 
     const dm = new Map();
     const gD = d => { if (!dm.has(d)) dm.set(d, { date:d, names:new Set(), count:0, totalSec:0, billSec:0, ssTasks:0 }); return dm.get(d); };
-    for (const r of aFiltTasks) { const d = gD(r.work_date||'Unknown'); d.names.add(rowKey(r)); d.count++; d.totalSec += parseSec(r.duration); }
+    for (const r of aFiltTasks) { const d = gD(r.work_date||'Unknown'); d.names.add(rowKey(r)); d.count++; d.totalSec += r.durSec || 0; }
     for (const r of mAcc) { const d = gD(r.work_date||'Unknown'); d.names.add(rowKey(r)); d.billSec += Number(r.billable_seconds)||0; d.ssTasks += Number(r.tasks_submitted)||0; }
     aDateStats = [...dm.values()].sort((a,b) => b.date.localeCompare(a.date));
 
-    // Banner & KPIs
     const hasF = sN || sU || oC;
     $('aBanner').classList.toggle('hide', !hasF);
     if (hasF) $('aBannerTxt').textContent = `Active focus: ${[sN?'User = '+($('aName').selectedOptions[0]?.text||sN):'', sU?'Username = '+($('aUser').selectedOptions[0]?.text||sU):'', oC?'Warnings only':''].filter(Boolean).join(' · ')}`;
-    let tSec=0, pgS=0, pgC=0; for (const r of aFiltTasks) { tSec += parseSec(r.duration); if (r.page_seconds != null && r.page_seconds !== '' && isFinite(Number(r.page_seconds))) { pgS += Number(r.page_seconds); pgC++; } }
+    let tSec=0, pgS=0, pgC=0; for (const r of aFiltTasks) { tSec += r.durSec || 0; if (r.page_seconds != null && r.page_seconds !== '' && isFinite(Number(r.page_seconds))) { pgS += Number(r.page_seconds); pgC++; } }
     const totBill = mAcc.reduce((s,r)=>s+(Number(r.billable_seconds)||0),0), totSS = mAcc.reduce((s,r)=>s+(Number(r.tasks_submitted)||0),0);
     $('kTasks').textContent = aFiltTasks.length.toLocaleString();
     $('kTasksSub').textContent = `${$('aDateFrom').value} → ${$('aDateTo').value}`;
@@ -861,12 +891,9 @@
   }
   function renderAdvCharts() {
     const pick = k => { $('aName').value = ($('aName').value === k ? '' : k); applyAdv(); };
-    const byT = [...aNameStats].sort((a,b)=>b.count-a.count).map(p=>({...p,lbl:p.name}));
-    hBar('cTasks','cTasksWrap',byT,p=>p.count,v=>Number.isInteger(v)?v:'',p=>`${p.count} tasks · ${fmtDur(p.totalSec)}`,pick);
-    const byS = [...aNameStats].sort((a,b)=>b.totalSec-a.totalSec).map(p=>({...p,lbl:p.name}));
-    hBar('cTime','cTimeWrap',byS,p=>+(p.totalSec/60).toFixed(2),v=>v+'m',p=>`${fmtDur(p.totalSec)} · ${p.count} tasks`,pick);
-    const byA = [...aNameStats].sort((a,b)=>b.avgSec-a.avgSec).map(p=>({...p,lbl:p.name}));
-    hBar('cAvg','cAvgWrap',byA,p=>+(p.avgSec/60).toFixed(2),v=>v+'m',p=>`Avg ${fmtDur(p.avgSec)} / task`,pick);
+    hBar('cTasks','cTasksWrap',[...aNameStats].sort((a,b)=>b.count-a.count).map(p=>({...p,lbl:p.name})),p=>p.count,v=>Number.isInteger(v)?v:'',p=>`${p.count} tasks · ${fmtDur(p.totalSec)}`,pick);
+    hBar('cTime','cTimeWrap',[...aNameStats].sort((a,b)=>b.totalSec-a.totalSec).map(p=>({...p,lbl:p.name})),p=>+(p.totalSec/60).toFixed(2),v=>v+'m',p=>`${fmtDur(p.totalSec)} · ${p.count} tasks`,pick);
+    hBar('cAvg','cAvgWrap',[...aNameStats].sort((a,b)=>b.avgSec-a.avgSec).map(p=>({...p,lbl:p.name})),p=>+(p.avgSec/60).toFixed(2),v=>v+'m',p=>`Avg ${fmtDur(p.avgSec)} / task`,pick);
 
     const hrs = new Array(24).fill(0);
     for (const r of aFiltTasks) { const m = String(r.start_time||'').match(/^(\d{2}):/); if (m) hrs[+m[1]]++; }
@@ -878,8 +905,7 @@
     advCharts.cDay = new Chart($('cDay'), { type:days.length<=2?'bar':'line', data:{labels:days.map(x=>x.date),datasets:[{data:days.map(x=>x.count),borderColor:'#4f46e5',backgroundColor:days.length<=2?'#4f46e5':'rgba(79,70,229,.12)',fill:days.length>2,tension:.25,pointRadius:3}]}, options:{responsive:true,maintainAspectRatio:false,animation:{duration:150},plugins:{legend:{display:false}},scales:{x:{grid:{display:false},ticks:{font:{size:10}}},y:{beginAtZero:true,ticks:{precision:0},grid:{color:'#f1f5f9'}}}} });
 
     const pm = new Map(); for (const r of aFiltTasks) { const k = String(r.project||'(blank)').trim()||'(blank)'; pm.set(k, (pm.get(k)||0)+1); }
-    const pItems = [...pm.entries()].sort((a,b)=>b[1]-a[1]).map(([lbl,v])=>({key:lbl,lbl,v}));
-    hBar('cProj','cProjWrap',pItems,x=>x.v,v=>Number.isInteger(v)?v:'',x=>`${x.v} tasks`,null);
+    hBar('cProj','cProjWrap',[...pm.entries()].sort((a,b)=>b[1]-a[1]).map(([lbl,v])=>({key:lbl,lbl,v})),x=>x.v,v=>Number.isInteger(v)?v:'',x=>`${x.v} tasks`,null);
   }
 
   function renderAdvTables() {
@@ -921,7 +947,6 @@
     if (on) renderAdvCharts();
   }
 
-  // ---- Manage Team ----
   function renderManageLists() {
     $('empMgrList').innerHTML = employees.length ? employees.map(e => `<div class="m-row"><div><b>${esc(e.name)}</b> <span class="muted">· ${esc(e.username)} · ${esc(e.project)}</span></div><div class="grp"><button type="button" class="mini" data-ee="${e.id}">Edit</button><button type="button" class="mini" data-de="${e.id}" style="color:var(--red)">Remove</button></div></div>`).join('') : '<div class="empty">No employees yet.</div>';
     $('projMgrList').innerHTML = projects.length ? projects.map(p => `<div class="m-row"><b>${esc(p.name)}</b><button type="button" class="mini" data-dp="${p.id}" style="color:var(--red)">Remove</button></div>`).join('') : '<div class="empty">No projects yet.</div>';
@@ -983,7 +1008,6 @@
       else dlCsv(`History_7d_Selected.csv`, ['Name','Usernames','Billable','Tasks Completed','Ext Tasks','Ext Time','Conflict'], histState.items.map(r=>[r.name,r.uTxt,fmtDur(r.billSec),r.ssTasks,r.extTasks,fmtDur(r.extSec),r.conf?'YES':'']));
     };
 
-    // Advanced filters & exports
     ['aTimeFrom','aTimeTo','aName','aUser','aProject','aOnlyConf'].forEach(id => $(id).onchange = () => applyAdv());
     $('aSearch').oninput = () => { clearTimeout(sTimer); sTimer = setTimeout(() => applyAdv(), 200); };
     $('aClearNameBtn').onclick = () => { $('aName').value=''; $('aUser').value=''; $('aOnlyConf').checked=false; applyAdv(); };
@@ -1013,11 +1037,10 @@
     $('expByDateBtn').onclick = () => dlCsv(`By_Date_${tag()}.csv`, ['Date','Names','Ext Tasks','Ext Time','Billable','Starshot Tasks'], aDateStats.map(d=>[d.date,d.names.size,d.count,fmtDur(d.totalSec),fmtDur(d.billSec),d.ssTasks]));
     $('expNameDateBtn').onclick = () => {
       const pm = new Map();
-      for (const r of aFiltTasks) { const k = `${r.work_date}|${nk(r.name)}|${nk(r.username)}`; if (!pm.has(k)) pm.set(k,{d:r.work_date,n:r.name,u:r.username,cnt:0,sec:0}); const x=pm.get(k); x.cnt++; x.sec+=parseSec(r.duration); }
+      for (const r of aFiltTasks) { const k = `${r.work_date}|${nk(r.name)}|${nk(r.username)}`; if (!pm.has(k)) pm.set(k,{d:r.work_date,n:r.name,u:r.username,cnt:0,sec:0}); const x=pm.get(k); x.cnt++; x.sec+=(r.durSec||0); }
       dlCsv(`User_x_Date_${tag()}.csv`, ['Date','Name','Username','Ext Tasks','Ext Time'], [...pm.values()].map(x=>[x.d,x.n,x.u,x.cnt,fmtDur(x.sec)]));
     };
 
-    // Manage Team & Modals
     $('manageBtn').onclick = () => openMgr(); $('mgrClose').onclick = () => $('mgrModal').classList.add('hide');
     $('tabEmp').onclick = () => { $('tabEmp').classList.add('active'); $('tabProj').classList.remove('active'); $('paneEmp').classList.remove('hide'); $('paneProj').classList.add('hide'); };
     $('tabProj').onclick = () => { $('tabProj').classList.add('active'); $('tabEmp').classList.remove('active'); $('paneProj').classList.remove('hide'); $('paneEmp').classList.add('hide'); };
